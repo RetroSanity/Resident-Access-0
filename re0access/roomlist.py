@@ -345,6 +345,7 @@ class RoomList(PushMixin, PoolMixin):
                     pt = self.pool_thing()
                     if pt is not None:
                         out.append(pt)
+                    out.extend(self.pool_crates())
         if kind == "item":
             # (an item got by checking the thing it is on - the hookshot fixed to the wall - is
             # listed here, at that thing)
@@ -636,6 +637,8 @@ class RoomList(PushMixin, PoolMixin):
             name = "%s, %s" % (name, self.push_words(t))
         if getattr(t, "pool", False):
             name = "%s, %s" % (name, self.pool_words(t))
+        if getattr(t, "pool_next", False):
+            name = "%s, push this one next" % name
         if not p:
             return name
         if getattr(t, "away", False):

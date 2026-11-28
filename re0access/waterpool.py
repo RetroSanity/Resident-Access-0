@@ -149,10 +149,10 @@ class PoolMixin:
                 if sz > 125.0:
                     return (3, "Step 3 of 8. Keep pushing the silver crate north, against the back "
                                "wall.", (sx, sz + 85.0), math.pi, "Billy")
-                return (4, "Step 4 of 8. Billy pushes the wooden crate by the ladder south, towards "
-                           "the far wall, until it stops beside the crate already there. Push it from "
+                return (4, "Step 4 of 8. Billy pushes the ladder crate, the wooden one by the ladder, "
+                           "south, towards the far wall, until it stops beside the crate already there. Push it from "
                            "the gap along the back wall: from beside the silver crate, climb onto the "
-                           "middle wooden crate from the right, walk onto the one by the ladder, get "
+                           "middle crate from the right, walk onto the ladder crate, get "
                            "down off its back into the gap, and turn round to face the far wall.",
                         (lx, lz - 85.0), 0.0, "Billy")
             return off
@@ -164,14 +164,14 @@ class PoolMixin:
             if not along:
                 return (4, "The railing has been turned too early. " + TURN.replace("right", "left") +
                         "once, to put it back down the middle.", None, None, "Rebecca")
-            return (4, "Step 4 of 8. Keep pushing the wooden crate by the ladder south, until it stops "
-                       "beside the crate at the far wall.", (lx, lz - 85.0), 0.0, "Billy")
+            return (4, "Step 4 of 8. Keep pushing the ladder crate south, until it stops beside the "
+                       "far crate.", (lx, lz - 85.0), 0.0, "Billy")
         # (the crate by the ladder is at the far wall: the middle one next)
         if mx < 790.0 and mz < 265.0 and abs(mx - 700.0) < 15.0:
             if along:
                 return (5, "Step 5 of 8. " + TURN + "Billy waits in the gap along the back wall, out "
                            "of its way.", LADDER_FOOT, None, "Rebecca")
-            return (6, "Step 6 of 8. Billy pushes the middle wooden crate south, from the gap along "
+            return (6, "Step 6 of 8. Billy pushes the middle crate south, from the gap along "
                        "the back wall, until it stops against the railing.",
                     (mx, mz - 85.0), 0.0, "Billy")
         if mx < 790.0 and mz >= 265.0:
@@ -183,8 +183,8 @@ class PoolMixin:
             if not along:
                 return (7, "Step 7 of 8. " + TURN + "First Billy goes back to the gap along the back "
                            "wall, away from the railing.", LADDER_FOOT, None, "Rebecca")
-            return (8, "Step 8 of 8. Billy pushes the crate by the right wall south, to the far wall, "
-                       "beside the other two. Push it from its back, between it and the silver crate.",
+            return (8, "Step 8 of 8. Billy pushes the middle crate, now by the right wall, south to "
+                       "the far wall, beside the other two. Push it from its back, between it and the silver crate.",
                     (mx, mz - 85.0), 0.0, "Billy")
         return off
 
@@ -214,6 +214,29 @@ class PoolMixin:
             t.arrive_words = ("Here, facing the silver crate. Hold forward and press A to climb onto it."
                               if n == 2 else "Here, facing the crate. Hold forward to push it.")
         return t
+
+    CRATE_NAMES = (("silver", "Silver crate"), ("by the ladder", "Ladder crate"),
+                   ("middle", "Middle crate"), ("far", "Far crate"))
+    STEP_CRATE = {1: "silver", 2: "silver", 3: "silver", 4: "by the ladder", 6: "middle", 8: "middle"}
+
+    def pool_crates(self):
+        """The four crates as things in the Puzzles list (where each one is now), the one to push
+        next first."""
+        o = self.pool_objs()
+        if not o:
+            return []
+        st = self.pool_step()
+        nxt = self.STEP_CRATE.get(st[0]) if st else None
+        out = []
+        for key, name in self.CRATE_NAMES:
+            x, z = o[key]
+            t = R.Thing("check", name, (x, -300.0, z), ((x - 50.0, -300.0, z - 50.0), (x + 50.0, -200.0, z + 50.0)),
+                        puzzle=True)
+            t.pool_crate = key
+            t.pool_next = key == nxt
+            out.append(t)
+        out.sort(key=lambda t: not t.pool_next)
+        return out
 
     def pool_words(self, t=None):
         st = self.pool_step()
