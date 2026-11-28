@@ -67,6 +67,11 @@ What it reads by itself
 - The combination lock on the door to Machine Room 1F (once the Dial is fitted):
   the number the dial shows each time you turn it, and again after the game
   asks for the next digit. The code is in the Leech Growth Records.
+- The Water Pool's crate puzzle: "Crate puzzle" in the Puzzles list says the
+  next step (which crate Billy pushes and which way, or when Rebecca turns
+  the railing), auto walks to the side to push from, and says the next step
+  as each one is done. The water controls' choices are read as "Fill or
+  drain the water", "Turn the railing left" and "Turn the railing right".
 - Pictures that carry a clue are described after their words: the Microfilm
   Image (and the projector showing both microfilms) says which number is on
   which seat of the conference room.

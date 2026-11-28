@@ -28,6 +28,10 @@ from .modmenu import ModMenu
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+
+# (answers that are short codes in the game's text: the Water Pool's controls)
+CHOICE_NAMES = {"FillDrain": "Fill or drain the water", "RotL": "Turn the railing left",
+                "RotR": "Turn the railing right"}
 LOG = os.path.join(ROOT, "re0access.log")
 SETTINGS = os.path.join(ROOT, "settings.json")
 QUIT_EVENT = "Local\\ResidentAccess0Quit"
@@ -139,7 +143,7 @@ class App(RoomList, ModMenu):
             # A question's answers are named in its text: <SEL Yes_No_Use>
             m = re.search(r"<SEL ([A-Za-z_]+)>", raw)
             if m:
-                self.choice_words = [w if w.isupper() else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", w).capitalize()
+                self.choice_words = [CHOICE_NAMES.get(w) or (w if w.isupper() else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", w).capitalize())
                                      for w in m.group(1).split("_")]      # ("HourHand": "Hour hand")
                 self.question_at = now
                 self.question_text = raw
@@ -900,7 +904,7 @@ class App(RoomList, ModMenu):
         self.dead_seen = dead
 
     # (each loop, in this order)
-    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam']
+    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool']
 
     def run(self):
         self.say("Resident Access 0, version %s. Waiting for the game." % VERSION)

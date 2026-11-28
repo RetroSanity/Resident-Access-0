@@ -23,6 +23,7 @@ from . import nav as _nav
 from . import sbc
 from .walker import Walker, angle_diff
 from .push import PushMixin
+from .waterpool import PoolMixin
 
 MM = 10.0           # the walker and the way finder count millimetres; the game centimetres
 
@@ -58,10 +59,13 @@ SHAFT_ROOMS = {"bt02"}
 # Walls the collision files leave out (mm: x1, z1, x2, z2, bottom, top): the Rec Room's railing
 # along the stairwell down to the Maintenance Area, entered only from its west end
 EXTRA_WALLS = {"pl05": [(5000.0, 5020.0, 7400.0, 5020.0, 0.0, 1000.0)]}
+# (places to get down a ladder whose zone hangs over the drop, out of reach of a walk: where to
+# stand instead and which way to face, then A - the Water Pool's ladder down into the pit)
+LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (481.0, 49.0), math.pi / 2)]}
 LOW_HEAD_ROOMS = {"dm09": "sloped", "dm0a": "any", "sh09": "any"}
 
 
-class RoomList(PushMixin):
+class RoomList(PushMixin, PoolMixin):
     """Mixed into the App: needs self.game, self.link, self.say, self.scene."""
 
     def init_list(self):
@@ -148,6 +152,14 @@ class RoomList(PushMixin):
             return STAGE_FIRST[stage] + room
         try:
             self.room_data = R.RoomData(gd, name, self.scene, scene_of, scene_words)
+            for (lx, lz), (sx, sz), face in LEDGE_STANDS.get(name, ()):
+                for th in self.room_data.things:
+                    if th.kind == "ledge" and math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 30.0:
+                        (_x0, y0, _z0), (_x1, y1, _z1) = th.box
+                        th.box = ((sx - 15.0, y0, sz - 15.0), (sx + 15.0, y1, sz + 15.0))
+                        th.pos = (sx, th.pos[1], sz)
+                        th.step = True
+                        th.face = face
             logging.info("room %s: %s", name, self.room_data.things)
         except Exception:
             logging.exception("room data %s", name)
@@ -328,6 +340,9 @@ class RoomList(PushMixin):
                             out[k] = t2
                 if kind == "puzzle":
                     pt = self.push_thing()
+                    if pt is not None:
+                        out.append(pt)
+                    pt = self.pool_thing()
                     if pt is not None:
                         out.append(pt)
         if kind == "item":
@@ -619,6 +634,8 @@ class RoomList(PushMixin):
             name = "%s, health %d percent" % (name, t.hp)
         if getattr(t, "push", False):
             name = "%s, %s" % (name, self.push_words(t))
+        if getattr(t, "pool", False):
+            name = "%s, %s" % (name, self.pool_words(t))
         if not p:
             return name
         if getattr(t, "away", False):
@@ -1375,7 +1392,7 @@ class RoomList(PushMixin):
         gyy = self.floor_at(goal[0], goal[1], gy, y)
         if gyy is None:
             gyy = gy * MM if gy is not None else y      # (no ground right there: the nearest at its height)
-        extra = tuple(getattr(self, "walk_blocks", {}).get(self.scene, ())) + tuple(self.push_extra())
+        extra = tuple(getattr(self, "walk_blocks", {}).get(self.scene, ())) + tuple(self.push_extra()) + tuple(self.pool_extra())
         mate = tuple(self.partner_extra(goal))
         way = self.mesh.route((p[0] * MM, y, p[2] * MM), (goal[0], gyy, goal[1]), extra=extra + mate, ledges=ledges)
         if way is None and mate:
@@ -2172,6 +2189,9 @@ class RoomList(PushMixin):
                 self.at_ledge()
                 return
             if getattr(t, "push_of", None) is not None and self.push_arrived():
+                return
+            if getattr(t, "arrive_words", None):
+                self.stop_walk(t.arrive_words)
                 return
             p = self.game.local_pos(obj)
             spot = getattr(self, "walk_spot", None)
