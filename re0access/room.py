@@ -385,7 +385,9 @@ class RoomData:
                         ids = {struct.unpack_from(">H", body, i + 2)[0] for i in range(len(body) - 3)
                                if body[i] == 0 and body[i + 1] == 0x3D}
                         if ids & CHEMICALS:
-                            name = "Chemical canister" if self.base_code == "sh0d" else "Place to use a chemical"
+                            name = "Chemical canister" if self.base_code == "sh0d" else \
+                                "Red tank, Rebecca gets the Red Chemical here with her Mixing Set" \
+                                if self.base_code == "pl02" else "Place to use a chemical"
                             self.things.append(Thing("check", name, centre, (lo, hi), zone=index,
                                                      says=[], outline=_footprint(zones[index]), puzzle=True))
                             used.add(index)

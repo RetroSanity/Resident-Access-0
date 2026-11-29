@@ -69,6 +69,10 @@ LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (533.0, 49.0), math.pi / 2),
 EXTRA_FLOORS = {"pl1b": [(5200.0, 5300.0, 8650.0, 5620.0, -30.0)]}  # (the middle of the crates: the
                                                                      # edges are over the water)
 LOW_HEAD_ROOMS = {"dm09": "sloped", "dm0a": "any", "sh09": "any"}
+# Things up a ladder in the room above, listed in the room below too: auto walk goes to the
+# ladder, climbs it (A) and walks on to the thing once up (room, name there, ladder, words)
+UP_LADDER = {"pl03": [("Red tank", "pl02", "Red tank", "Ladder up to Generator Room 2F",
+                       "up the ladder in Generator Room 2F")]}
 
 
 class RoomList(PushMixin, PoolMixin):
@@ -357,6 +361,14 @@ class RoomList(PushMixin, PoolMixin):
                     if pt is not None:
                         out.append(pt)
                     out.extend(self.pool_crates())
+                    for name, code2, tname, dname, words in UP_LADDER.get(rd.base_code, ()):
+                        door = [th for th in rd.things if th.kind == "door" and th.name == dname]
+                        if door:
+                            t2 = R.Thing("check", "%s, %s" % (name, words), door[0].pos, door[0].box,
+                                         puzzle=True, outline=getattr(door[0], "outline", None))
+                            t2.via_door = door[0]
+                            t2.then = (code2, tname)
+                            out.append(t2)
         if kind == "item":
             # (an item got by checking the thing it is on - the hookshot fixed to the wall - is
             # listed here, at that thing)
@@ -1648,6 +1660,14 @@ class RoomList(PushMixin, PoolMixin):
         if getattr(t, "push", False):
             self.start_push_walk(t, guide)      # (to the side to push it from)
             return
+        if getattr(t, "via_door", None) is not None and target is None:
+            # (up a ladder to the room above: to the ladder, up it, then on to the thing)
+            self.walk_then = {"door": t.via_door.name, "code": t.then[0], "name": t.then[1],
+                              "phase": "walk", "since": time.monotonic(), "guide": guide,
+                              "scene": self.scene}
+            self.target = t.via_door
+            self._start_walk(guide, t.via_door)
+            return
         if target is None and t.kind == "item" and t.name.startswith("Handle") and self.pool_here():
             # (the Water Pool's Handle is across the pit: with the pit still empty, the crate
             # puzzle's next move instead - out of the pit up the ladder, or on to the controls)
@@ -2248,8 +2268,80 @@ class RoomList(PushMixin, PoolMixin):
                 logging.exception("3D sound")
         return self.space
 
+    def poll_then(self):
+        """Up a ladder on the way to a thing in the room above (UP_LADDER): press A at the
+        ladder, and once in the room above, walk on to the thing."""
+        now = time.monotonic()
+        tr = getattr(self, "then_retry", None)
+        if tr and tr.get("at") and now >= tr["at"]:
+            tr["at"] = 0.0
+            self.target = tr["t"]
+            self.start_walk(guide=False, target=tr["t"])
+        wt = getattr(self, "walk_then", None)
+        if not wt:
+            return
+        if now - wt["since"] > 90.0:
+            self.walk_then = None
+            return
+        if wt.get("release") and now >= wt["release"]:
+            wt["release"] = 0.0
+            self.walker.hold(set())
+        if wt["phase"] == "walk":
+            if not self.walker.walking and not getattr(self, "turning", None) and \
+                    not getattr(self, "settling", None) and now - wt["since"] > 2.0:
+                self.walk_then = None       # (the walk ended some other way: stopped, blocked)
+            return
+        if wt["phase"] == "press":
+            if self.scene != wt["scene"]:
+                wt.update(phase="arrive", at=now)
+                return
+            if now >= wt["next"] and not wt.get("release"):
+                if wt["presses"] >= 3:
+                    self.walk_then = None
+                    self.say("Could not climb the ladder here.", interrupt=True)
+                    return
+                wt["presses"] += 1
+                wt["next"] = now + 2.5
+                wt["release"] = now + 0.25
+                self.walker.hold({"a"})
+            return
+        if wt["phase"] == "arrive":
+            if now - wt["at"] < 2.0:
+                return
+            rd = self.load_room()
+            if not rd or rd.base_code != wt["code"]:
+                if now - wt["at"] > 8.0:
+                    self.walk_then = None
+                return
+            found = [th for th in rd.things if th.name.startswith(wt["name"])]
+            self.walk_then = None
+            if found:
+                self.target = found[0]
+                # (once more if the partner, just come up the ladder behind, is in the way)
+                self.then_retry = {"t": found[0], "left": 1, "at": 0.0}
+                self.start_walk(guide=False, target=found[0])
+
     def stop_walk(self, words=None):
         t = getattr(self, "walk_target", None)
+        tr = getattr(self, "then_retry", None)
+        if tr and t is not None and t is tr["t"]:
+            if words and "in the way" in words and tr["left"] > 0:
+                tr["left"] -= 1
+                tr["at"] = time.monotonic() + 2.0
+                self.walk_target = None
+                self.stop_walk(None)
+                return
+            if words and not words.startswith("Walking"):
+                self.then_retry = None
+        wt = getattr(self, "walk_then", None)
+        if wt and wt["phase"] == "walk" and words and words.startswith("Here") and t is not None and \
+                t.kind == "door" and t.name == wt["door"] and not wt["guide"]:
+            # (at the ladder: up it - poll_then presses A, then walks on once up)
+            self.walk_target = None
+            self.stop_walk("Climbing the ladder.")
+            wt.update(phase="press", presses=0, next=time.monotonic() + 0.3, release=0.0,
+                      scene=self.scene)
+            return
         if words and words.startswith("Here") and t is not None and t.kind == "ledge" and \
                 getattr(t, "step_in", False) and not getattr(self, "walk_ledge", None) and \
                 not getattr(self, "ledge_wait", None) and not self.walker.guide:
