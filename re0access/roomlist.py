@@ -77,7 +77,10 @@ CHECK_LADDERS = {"pl1f": [((1015.0, 1400.0, -10.0), "Ladder down to the lower wa
 DOOR_BOXES = {"pl10": [((79.0, 524.0), ((30.0, -110.0, 545.0), (130.0, -60.0, 590.0)))],
               # (the Cryo Room's door to the Engine Room, in a recess the main collision file walls
               # off: the zone cut to the mouth of the recess)
-              "pl1e": [((525.0, 904.0), ((480.0, -10.0, 828.0), (570.0, 10.0, 858.0)))]}
+              "pl1e": [((525.0, 904.0), ((480.0, -10.0, 828.0), (570.0, 10.0, 858.0)))],
+              # (the Cargo Control Room's door to the Water Treatment Room, reached from the
+              # walkway along the north wall: from the south a wall is between)
+              "pl0b": [((840.0, 95.0), ((808.0, -10.0, 60.0), (838.0, 10.0, 130.0)))]}
 # (doors gone through by walking on into them, not A: the same stairs, walked on down)
 WALK_IN_DOORS = {"pl10": [(79.0, 524.0, math.pi)],     # (down them: the way they go, then on)
                  "pl1e": [(85.0, 347.0, 0.0)]}
