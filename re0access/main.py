@@ -25,6 +25,7 @@ from .speech import Speech
 from .version import VERSION
 from .roomlist import RoomList
 from .modmenu import ModMenu
+from .options import OptionsMixin
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -37,7 +38,7 @@ SETTINGS = os.path.join(ROOT, "settings.json")
 QUIT_EVENT = "Local\\ResidentAccess0Quit"
 
 
-class App(RoomList, ModMenu):
+class App(RoomList, ModMenu, OptionsMixin):
     quit_event = None
 
     def __init__(self):
@@ -127,6 +128,7 @@ class App(RoomList, ModMenu):
             return                      # (title screen, or a scene still loading)
         self.say(scene_words(no), interrupt=not first)
         self.leech_look_until = 0.0     # (in a room: no Leech Hunter title screen to look for)
+        self.leech_seen_at = -999.0
         self.target = None
         if self.walker.walking:
             self.stop_walk()
@@ -173,6 +175,7 @@ class App(RoomList, ModMenu):
             # onto them, not all at once when they appear)
             batch = [b for b in batch if T.clean(b[2]) not in ("L", "R", "Hour hand", "Minute hand", "OK",
                                                                 "Hour hand OK", "Minute hand OK")]
+        batch = self.options_filter(batch, now)
         words = [T.clean(raw) for _, _, raw in batch]
         if any("Leech Charm" in w or "Leech Hunter" in w for w in words):
             self.leech_look_until = now + 600.0     # (Leech Hunter: poll_leech_menu finds its title screen)
@@ -443,11 +446,32 @@ class App(RoomList, ModMenu):
         now = time.monotonic()
         if not hasattr(self, "leech_look_until"):
             self.leech_look_until = now + 120.0     # (the mod started with it maybe up)
-        look = now < self.leech_look_until
+        look = now < self.leech_look_until or now - getattr(self, "leech_seen_at", -999.0) < 600.0
         cur = self.game.leech_hunter_menu(look=look)
+        if cur is not None:
+            self.leech_seen_at = now        # (looked for again for a while if it goes: its page)
+        lt = self.game._leech_title
+        st = None
+        if cur is not None and lt:
+            try:
+                st = self.mem.u32(lt + 0x24C)       # (16 How To Play's page; 3 or 14 the menu)
+            except NotReady:
+                st = None
+        was_st = getattr(self, "leech_state", None)
+        self.leech_state = st
+        page = st == 16
+        if page and was_st != 16:
+            # (How To Play: the page's words were laid out when the mode started; said from the
+            # game's message file)
+            pages = (gmd.texts(self.game_dir(), "message_omake") or []) if self.game_dir() else []
+            words = T.clean(pages[0]) if pages else ""
+            self.say_menu("How To Play. " + words + " Press B to go back.")
+            return
+        if st != 16 and was_st == 16:
+            self.leech_cur = None           # (back on the menu: its row is said again)
         was = getattr(self, "leech_cur", None)
         self.leech_cur = cur
-        if cur is None or cur == was:
+        if cur is None or cur == was or page:
             return
         self.say_menu(("Leech Hunter: " if was is None else "") + self.LEECH_MENU[cur])
 
@@ -960,7 +984,7 @@ class App(RoomList, ModMenu):
         self.dead_seen = dead
 
     # (each loop, in this order)
-    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool', 'poll_then', 'poll_leech_menu']
+    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool', 'poll_then', 'poll_leech_menu', 'poll_options']
 
     def run(self):
         self.say("Resident Access 0, version %s. Waiting for the game." % VERSION)

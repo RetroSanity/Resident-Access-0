@@ -33,6 +33,10 @@ so cutscenes are read (with Subtitles Off the mod does not read them).
 What it reads by itself
 - The title screen, main menu, Load Game and its save slots, the difficulty
   list and Game Setup, as you move through them.
+- The Options menu: each row by name with its setting (Display, Audio,
+  Controls, Brightness, Language, Video), and each setting as you change it.
+- Extras: Manual (its page), Gallery, Credits and Wesker Mode; and the Leech
+  Hunter menu, with its How To Play page read out.
 - Every message in play: what you find when you check things, locked doors,
   questions and their Yes and No, the pause menu, saving and loading, and
   cutscene subtitles.

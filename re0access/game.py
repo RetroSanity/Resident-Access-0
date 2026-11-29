@@ -792,6 +792,26 @@ class Game:
                 i = data.find(pat, i + 1)
         return None
 
+    def find_lives(self, vts, max_region=0x10000000):
+        """{class: its object still in use} for several classes, in one scan of the game's memory."""
+        pats = {struct.pack("<I", vt): vt for vt in vts}
+        out = {}
+        for base, size in regions(self.mem, max_region):  # noqa
+            try:
+                data = self.mem.read(base, size)
+            except NotReady:
+                continue
+            for pat, vt in pats.items():
+                if vt in out:
+                    continue
+                i = data.find(pat)
+                while i >= 0:
+                    if i % 4 == 0 and self.live(base + i, vt):
+                        out[vt] = base + i
+                        break
+                    i = data.find(pat, i + 1)
+        return out
+
     def find_object(self, vt, max_region=0x10000000):
         """The first object of a class (by its vtable) found in the game's memory, or None. Slow
         (it reads all of the game's data): callers keep what it finds."""
