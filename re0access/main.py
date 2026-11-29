@@ -1021,6 +1021,17 @@ def main():
     start_log()
     logging.info("start %s", VERSION)
     try:
+        # (a crash Python cannot catch - in the game reading or the speech - written down, and a
+        # note when the mod ends at all, so a mod that just stops can be traced)
+        import faulthandler, atexit
+        App.crash_file = open(os.path.join(ROOT, "re0access.crash.log"), "a")
+        App.crash_file.write("--- start %s %s\n" % (VERSION, time.strftime("%Y-%m-%d %H:%M:%S")))
+        App.crash_file.flush()
+        faulthandler.enable(App.crash_file, all_threads=True)
+        atexit.register(lambda: logging.info("exit"))
+    except Exception:
+        logging.exception("crash log")
+    try:
         from . import update
         if update.check(Speech().say):
             logging.info("updated: starting the new version")

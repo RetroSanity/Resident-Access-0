@@ -65,7 +65,8 @@ EXTRA_WALLS = {"pl05": [(5000.0, 5020.0, 7400.0, 5020.0, 0.0, 1000.0)]}
 LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (533.0, 49.0), math.pi / 2)]}
 # Floors the collision files leave out (mm: x1, z1, x2, z2, height): the Water Pool flooded, the
 # three crates afloat along its far wall as a bridge, level with the floor either side
-EXTRA_FLOORS = {"pl1b": [(5450.0, 4960.0, 8550.0, 5930.0, -30.0)]}
+EXTRA_FLOORS = {"pl1b": [(5200.0, 5300.0, 8650.0, 5620.0, -30.0)]}  # (the middle of the crates: the
+                                                                     # edges are over the water)
 LOW_HEAD_ROOMS = {"dm09": "sloped", "dm0a": "any", "sh09": "any"}
 
 
