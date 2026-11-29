@@ -74,8 +74,9 @@ What it reads by itself
   turns the railing at the water controls. Picking it auto walks there (down
   the ladder too) and turns to face the right way; then hold up on the d-pad
   to push, or up and A to climb or get down. Each next step is said as the
-  last one is done. Once the pit is filled, auto walk crosses the crate
-  bridge to the Handle. The water controls' choices are read as "Fill or
+  last one is done. Auto walk to the Handle: once the pit is filled it
+  crosses the crate bridge; before that it does the puzzle's next move
+  instead, up the ladder out of the pit included. The water controls' choices are read as "Fill or
   drain the water", "Turn the railing left" and "Turn the railing right".
 - Pictures that carry a clue are described after their words: the Microfilm
   Image (and the projector showing both microfilms) says which number is on

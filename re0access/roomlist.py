@@ -62,7 +62,8 @@ EXTRA_WALLS = {"pl05": [(5000.0, 5020.0, 7400.0, 5020.0, 0.0, 1000.0)]}
 # (places to get down a ladder whose zone hangs over the drop, out of reach of a walk: the
 # patch to look at instead (where A reaches from the edge) and which way to face - the Water
 # Pool's ladder down into the pit, A from about 481, 49 facing it)
-LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (533.0, 49.0), math.pi / 2)]}
+LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (533.0, 49.0), math.pi / 2),
+                         ((490.0, 52.0), (505.0, 52.0), -math.pi / 2)]}
 # Floors the collision files leave out (mm: x1, z1, x2, z2, height): the Water Pool flooded, the
 # three crates afloat along its far wall as a bridge, level with the floor either side
 EXTRA_FLOORS = {"pl1b": [(5200.0, 5300.0, 8650.0, 5620.0, -30.0)]}  # (the middle of the crates: the
@@ -1647,6 +1648,16 @@ class RoomList(PushMixin, PoolMixin):
         if getattr(t, "push", False):
             self.start_push_walk(t, guide)      # (to the side to push it from)
             return
+        if target is None and t.kind == "item" and t.name.startswith("Handle") and self.pool_here():
+            # (the Water Pool's Handle is across the pit: with the pit still empty, the crate
+            # puzzle's next move instead - out of the pit up the ladder, or on to the controls)
+            pt = self.pool_thing()
+            st = self.pool_step()
+            if pt is not None and st is not None:
+                self.say("The Handle is across the pit, reached once it is filled. " +
+                         (st["how"] or st["words"]), interrupt=True)
+                self._start_walk(guide, pt)
+                return
         if target is None and self.start_top_walk(t, guide):
             return                              # (up onto the table to get at it)
         if target is None and self.start_off_table(t, guide):
