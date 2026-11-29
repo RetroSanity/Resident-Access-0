@@ -32,8 +32,12 @@ CHECK_NAMES = [
 # (checks that are where an item goes, though they ask nothing: listed under Puzzles)
 TWO_FLOOR_LIFTS = {("bt02", 5): (("Small lift down to the lower walkway", 4300.0),
                                    ("Small lift up to the top floor", 4005.0))}
+# Switches that let a ladder down, listed with the doors and ladders (the Water Treatment Room's
+# button by the ladder up to the walkway: "Too dangerous to go up now... Press it?")
+LADDER_SWITCHES = {("pl13", 5)}
 PUZZLE_ZONES = {("pl01", 7), ("pl0d", 4), ("ch06", 2), ("ch05", 6), ("ch17", 6), ("ch18", 6), ("ch19", 6)}
 ZONE_NAMES = {
+    ("pl13", 5): "Button to lower the ladder up to the Water Treatment Walkway",
     # (the Leech Laboratory: the gas pump for the chamber next door takes the Sterilizing Agent
     # from the Morgue - "The sterilizing agent has been set into place")
     ("ch06", 2): "Gas pump, put the Sterilizing Agent here",
@@ -422,8 +426,10 @@ class RoomData:
                     if "the piano" in low and "piano" not in name.lower():
                         name = "Piano"      # (the Piano Bar's: "No need to play" once it is played)
                     name = ZONE_NAMES.get((self.base_code, index), name)
+                    ladder = (self.base_code, index) in LADDER_SWITCHES
                     self.things.append(Thing("check", name, centre, (lo, hi), zone=index, says=words,
-                                             outline=_footprint(zones[index]), puzzle=puzzle))
+                                             outline=_footprint(zones[index]), puzzle=puzzle and not ladder,
+                                             list_door=ladder))
                     used.add(index)
         # Places to use the Hookshot (a kind 0x1E entry that takes you to another room: the
         # Church's hole in the roof the bat made, the library's hole in the ceiling). The zone

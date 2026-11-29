@@ -339,6 +339,8 @@ class RoomList(PushMixin, PoolMixin):
             if rd:
                 for t in rd.things:
                     tk = "puzzle" if t.kind == "check" and getattr(t, "puzzle", False) else t.kind
+                    if getattr(t, "list_door", False):
+                        tk = "door"         # (a switch that lets a ladder down: with the ladders)
                     if tk != kind:
                         continue
                     if kind == "item" and self.is_taken(t):
