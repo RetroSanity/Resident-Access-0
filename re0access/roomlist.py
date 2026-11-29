@@ -390,6 +390,8 @@ class RoomList(PushMixin, PoolMixin):
                         tk = "door"         # (a switch that lets a ladder down: with the ladders)
                     if tk != kind:
                         continue
+                    if tk == "item" and (self.scene, getattr(t, "item", None)) in self.HIDDEN_ITEMS:
+                        continue
                     if kind == "item" and self.is_taken(t):
                         continue
                     out.append(t)
@@ -496,6 +498,10 @@ class RoomList(PushMixin, PoolMixin):
         except (ValueError, IndexError):
             return None
 
+    # Items not listed in one room: (scene number, item number). (Cabin 202's Ink Ribbon, by the
+    # suit: the player asked for it out of the list there.)
+    HIDDEN_ITEMS = {(0x05, 55)}
+
     def live_items(self):
         """The items lying in the room, from the game's own record of them (they leave it as you
         pick them up; ones you drop are added). Read again at most every half second."""
@@ -544,6 +550,8 @@ class RoomList(PushMixin, PoolMixin):
                 if key in twins and groups.get(key, 0) < twins[key]:
                     continue
                 if item in carried and item in self.game.key_items:
+                    continue
+                if (self.scene, item) in self.HIDDEN_ITEMS:
                     continue
                 name = R.item_name(labels, item) or "Item %d" % item
                 out.append(R.Thing("item", name, pos, item=item, amount=amount, index=k))
