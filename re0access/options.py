@@ -261,6 +261,9 @@ class OptionsMixin:
         if not alive:
             self.opt_objs = None
             self.opt_state = None
+            if getattr(self, "opt_screen", None) is not None:
+                self.opt_screen = None      # (the menu's screens gone: closed)
+                self.opt_closed_at = time.monotonic()
             return
         screen = None
         for vt in OPTION_VTS:
