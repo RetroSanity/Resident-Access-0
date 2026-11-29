@@ -113,7 +113,8 @@ ENEMY_VTS = {0xCBDCD8: 0x10, 0xCC4F28: 0x11, 0xCC50A0: 0x12, 0xCC5218: 0x14, 0xC
              0xCC3248: 0x46, 0xCC3710: 0x47, 0xCC5DD8: 0x50, 0xCC5F50: 0x51, 0xCC60C8: 0x5A, 0xCC6240: 0x5B,
              0xCC63B8: 0x6A, 0xCC6530: 0x6B}
 ZOMBIES = {0x10, 0x11, 0x12, 0x14, 0x15, 0x16, 0x17, 0x19, 0x1A, 0x50, 0x51, 0x5A, 0x5B, 0x6A, 0x6B}
-ENEMY_NAMES = {0x2F: "Hunter", 0x37: "Proto-Tyrant", 0x38: "Tyrant", 0x35: "Bat", 0x3C: "Giant bat", 0x34: "Spider", 0x2A: "Cerberus", 0x31: "Stinger", 0x3A: "Giant Centipede", 0x43: "Humanoid leech", 0x44: "Humanoid leech", 0x40: "Leech", 0x41: "Leech", 0x42: "Leech"}
+ENEMY_NAMES = {0x2F: "Hunter", 0x37: "Proto-Tyrant", 0x38: "Tyrant", 0x35: "Bat", 0x3C: "Giant bat", 0x34: "Spider", 0x2A: "Cerberus", 0x31: "Stinger", 0x3A: "Giant Centipede", 0x43: "Humanoid leech", 0x44: "Humanoid leech", 0x40: "Leech", 0x41: "Leech", 0x42: "Leech",
+               0x2C: "Plague Crawler", 0x30: "Lurker", 0x45: "Queen Leech", 0x46: "Queen Leech", 0x47: "Queen Leech"}
 
 
 def enemy_name(kind):
@@ -891,6 +892,8 @@ class Game:
             if not obj or self.mem.u32(obj) != VT_DAM_PANEL:
                 return None
             raw = self.mem.read(obj + 0x24, 0x1C)
+            if not any(raw):
+                return None     # (one left over from earlier, emptied: not up)
             # (the point's number carries 0x80 from row 5 down)
             # (+0x38 is 1 once Change points? is answered Yes: picking)
             step = self.mem.u16(obj + 0x24)
@@ -970,14 +973,15 @@ class Game:
         threading.Thread(target=run, daemon=True).start()
 
     def save_choice(self):
-        """The cursor on Continue / Restart / Back after picking a slot to load (from 0), or None."""
+        """The cursor on Continue / Restart / Back (or, for a clear save, Once Again / Restart /
+        Extra Game / Back) after picking a slot to load (from 0), or None."""
         if self.save_row() is None:
             return None
         try:
             v = self.mem.u32(self._save + 0x3DC)
         except NotReady:
             return None
-        return v if 0 <= v < 3 else None
+        return v if 0 <= v < 4 else None
 
     def inventory(self, who="Rebecca"):
         """[(item number, amount)] for the six slots (0 where empty)."""

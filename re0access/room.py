@@ -76,6 +76,27 @@ ZONE_NAMES = {
     # (the Outside Area by the Laboratory: the circuit breaker beside the elevator)
     ("ch00", 7): "Circuit breaker for the elevator",
     ("ch10", 7): "Circuit breaker for the elevator",
+    # (names for things whose words start with something that is not their name)
+    ("pl01", 5): "Lift, needs the power on",
+    ("pl01", 8): "View over the treatment facilities",
+    ("pl03", 3): "Danger sign",
+    ("pl07", 5): "Bloodstains",
+    ("pl11", 2): "Gondola controls, no longer needed",
+    ("pl11", 3): "Floodgate lever",
+    ("pl11", 4): "Broken controls",
+    ("pl11", 5): "Broken stairs",
+    ("pl11", 6): "Bloody wall",
+    ("pl14", 2): "Shelf, too high: give Rebecca a boost",
+    ("pl15", 6): "Collapsed stairs",
+    ("pl15", 7): "Engine",
+    ("pl15", 8): "Repaired machine",
+    ("pl17", 1): "Keyhole for a Shaft Key",
+    ("pl17", 2): "Keyhole for a Shaft Key",
+    ("pl19", 1): "Floor panel",
+    ("dm05", 2): "Hole in the floor",
+    ("dm08", 1): "Drainage channel",
+    ("dm0a", 13): "Weapon being repaired, a part is missing",
+    ("ch0b", 9): "Hole in the floor, too dangerous to climb down",
 }
 # Zones the script uses but that say nothing to name them by: (room, zone) -> (kind, name).
 EXTRA_ZONES = {

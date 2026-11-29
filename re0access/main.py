@@ -66,9 +66,23 @@ class App(RoomList, ModMenu):
          "Second row: 4, 5, 6, 7. Third row: 8, 9, A, B. Back row: C, D, E, F."),
     ]
 
+    @staticmethod
+    def save_info(text):
+        """A save's line as words: "Billy, /13/Storage" - how many times saved, then where - is
+        "Billy, Storage, saved 13 times"; a clear save's "/00/Clear" is "Clear data"."""
+        def one(m):
+            n, where = int(m.group(1)), m.group(2).strip()
+            if where.lower() == "clear":
+                return "Clear data"
+            return "%s, saved %d time%s" % (where, n, "" if n == 1 else "s")
+        text = re.sub(r"(?<!\S)/(\d{1,3})/([A-Za-z'][^,/]*)", one, text)
+        return re.sub(r"\b(Billy|Rebecca) (Clear data|[A-Z][^,]*, saved)", r"\1, \2", text)
+
     def say(self, text, interrupt=False):
         if not text:
             return
+        if "/" in text:
+            text = self.save_info(text)
         low = text.lower()
         for keys, picture in self.PICTURES:
             if any(k in low for k in keys) and picture not in text:
@@ -162,9 +176,13 @@ class App(RoomList, ModMenu):
         if any(w.startswith("Select a floor") for w in words):
             self.lift_panel_at = now        # (the Factory Elevator's floor panel: poll_floor)
             self.lift_panel_was = None
-        if "Continue" in words and "Restart" in words:
-            # (a slot picked on the load list: Continue / Restart / Back, the cursor a picture)
-            self.load_choices = ["Continue", "Restart", "Back"]
+        if "Restart" in words and ("Continue" in words or "Once Again" in words):
+            # (a slot picked on the load list: Continue / Restart / Back, the cursor a picture; a
+            # clear save's: Once Again / Restart / Extra Game / Back)
+            if "Once Again" in words:
+                self.load_choices = ["Once Again", "Restart"] + (["Extra Game"] if "Extra Game" in words else []) + ["Back"]
+            else:
+                self.load_choices = ["Continue", "Restart", "Back"]
             self.load_choice_was = None
         elif getattr(self, "load_choices", None) and any(self.SLOT_LABEL.match(w) for w in words):
             self.load_choices = None

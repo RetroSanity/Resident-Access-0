@@ -6,6 +6,8 @@ import re
 def clean(text):
     """The game's message text as plain words: tags, colours and line breaks out."""
     t = re.sub(r"<PAGE>", " ", text or "")
+    t = re.sub(r"<P_BI>", "Billy", t, flags=re.I)     # (the characters' names, laid out in a line)
+    t = re.sub(r"<P_RE>", "Rebecca", t, flags=re.I)
     t = re.sub(r"<[^>]*>", "", t)
     t = re.sub(r"\s+", " ", t)
     return t.strip()
@@ -223,6 +225,9 @@ def best_name(texts):
         return "Door to outside"
     if any("train is out of control" in t.lower() for t in texts if t):
         return "Rear exit"
+    # (the partner not with you yet - "Billy isn't here yet. You can't just leave without him." - is
+    # said there, but says nothing about what the thing is)
+    texts = [t for t in texts if t and "isn't here yet" not in t.lower()] or texts
     names_ = [short_name(t) for t in texts if t]
     names_ = [n for n in names_ if n and n.isascii()]
     for n in names_:
