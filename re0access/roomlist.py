@@ -64,6 +64,16 @@ EXTRA_WALLS = {"pl05": [(5000.0, 5020.0, 7400.0, 5020.0, 0.0, 1000.0)]}
 # Pool's ladder down into the pit, A from about 481, 49 facing it)
 LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (533.0, 49.0), math.pi / 2),
                          ((490.0, 52.0), (505.0, 52.0), -math.pi / 2)]}
+# Zones that are the top of a ladder down but whose message is for another state of the room
+# (the Dam with the water let down by the floodgate lever: the ladder down to the lower walkway,
+# whose zone still says "rushing water")
+CHECK_LADDERS = {"pl1f": [((1015.0, 1400.0, -10.0), "Ladder down to the lower walkway", "down"),
+                          ((1050.0, 1400.0, -210.0), "Ladder up from the lower walkway", "up"),
+                          ((165.0, 1400.0, -10.0), "Ladder down to the lower walkway, west end", "down"),
+                          ((125.0, 1400.0, -210.0), "Ladder up to the Engine Room door", "up")]}
+# Better names for things, by where they are (room: [((x, z), name)])
+RENAMES = {"pl1d": [((615.0, 424.0), "Floodgate lever: turned once, it lets the water down at the Dam for "
+                                     "Billy's lower walkway, and does nothing after")]}
 # Floors the collision files leave out (mm: x1, z1, x2, z2, height): the Water Pool flooded, the
 # three crates afloat along its far wall as a bridge, level with the floor either side
 EXTRA_FLOORS = {"pl1b": [(5200.0, 5300.0, 8650.0, 5620.0, -30.0)]}  # (the middle of the crates: the
@@ -172,6 +182,19 @@ class RoomList(PushMixin, PoolMixin):
                         th.step_in = True
                         th.face_tol = 0.07
                         th.face = face
+            for (lx, lz), rname in RENAMES.get(name, ()):
+                for th in self.room_data.things:
+                    if math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 30.0:
+                        th.name = rname
+            for (lx, lz, ly), lname, way in CHECK_LADDERS.get(name, ()):
+                for th in self.room_data.things:
+                    if th.kind in ("check", "ledge") and math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 30.0 \
+                            and abs(th.pos[1] - ly) < 50.0:
+                        th.kind = "ledge"
+                        th.name = lname
+                        th.way = way
+                        th.says = []
+                        th.puzzle = False
             logging.info("room %s: %s", name, self.room_data.things)
         except Exception:
             logging.exception("room data %s", name)
