@@ -4,7 +4,7 @@ Option menu), and the mod's sounds that the settings control (the aim beep, the 
 
 The Start menu in play has two rows, Back and Quit Game. On Quit Game a step down goes to "Mod
 settings" instead of round to the top: A opens it, up and down choose a setting there, left and
-right change it, B goes back."""
+right change it, B goes back. The title screen's main menu has it too, after Extras."""
 import json
 import logging
 import os
@@ -110,6 +110,17 @@ class ModMenu:
             self.poll_quit_question(now)
         else:
             self.quit_said = None
+        main = self.title_main() if pm is None else None
+        if main is not None:
+            self.opt_where = "title"
+            self.poll_title_modmenu(pressed, now, main)
+            return
+        if getattr(self, "opt_where", None) == "title" and (pm is None or pm[0] != 3):
+            self.opt_where = None
+            if self.opt_mode is not None or self.opt_blocking:
+                self.opt_mode = None
+                self.set_block(0)
+            return
         if pm is None or pm[0] != 3:
             if self.opt_mode is not None or self.opt_blocking:
                 self.opt_mode = None        # (the menu has closed)
@@ -163,26 +174,97 @@ class ModMenu:
                 self.set_block(0)
                 self.say("Back. Return to the game." if pm[1] == 0 else "Quit Game.", interrupt=True)
         elif mode == "menu":
+            self.menu_keys(pressed)
+
+    def menu_keys(self, pressed):
+        """In Mod settings: up and down choose, left and right change, B (or Back) goes back to
+        its row."""
+        self.set_block(NAV)
+        row = MOD_ROWS[self.mod_row]
+        if pressed & (L.UP | L.DOWN):
+            self.mod_row = (self.mod_row + (1 if pressed & L.DOWN else -1)) % len(MOD_ROWS)
+            self.say(self.row_words(MOD_ROWS[self.mod_row]), interrupt=True)
+        elif pressed & (L.LEFT | L.RIGHT) and row in self.volumes:
+            v = round(self.volumes[row] * 10 + (1 if pressed & L.RIGHT else -1)) / 10.0
+            self.volumes[row] = max(0.0, min(2.0, v))
+            self.apply_sound_settings()
+            self.save_settings()
+            self.say("%d percent" % round(self.volumes[row] * 100), interrupt=True)
+            self.preview(row)
+        elif row == "sounds" and pressed & (L.LEFT | L.RIGHT | L.A):
+            self.sounds_on = not self.sounds_on
+            self.apply_sound_settings()
+            self.save_settings()
+            self.say("Mod sounds %s." % ("on" if self.sounds_on else "off"), interrupt=True)
+        elif (row == "back" and pressed & L.A) or pressed & (L.B | L.START):
+            self.opt_mode = "row"
+            self.say("Mod settings.", interrupt=True)
+
+    def title_main(self):
+        """(cursor, the rows' names) while the title screen's main menu is up and in use (not
+        Options or Extras over it), or None."""
+        tm = self.game.title_menu()
+        if not tm or tm[0] not in (8, 16) or tm[1] is None:
+            return None
+        if getattr(self, "opt_screen", None) is not None:
+            return None
+        t = self.game.title()
+        try:
+            if self.mem.u32(t + 0x27C) != 32:
+                return None         # (Extras' list, or one of its screens)
+        except Exception:
+            return None
+        from .game import TITLE_MENUS
+        return tm[1], TITLE_MENUS[tm[0]][1]
+
+    def poll_title_modmenu(self, pressed, now, main):
+        """Mod settings as a row after the title screen's last (Extras), going round like the
+        game's own rows: down from Extras or up from Load Game reaches it."""
+        cur, names = main
+        last = len(names) - 1
+        mode = self.opt_mode
+        if mode is None:
+            self.set_block(L.UP | L.DOWN)
+            if self.opt_inject:
+                pass
+            elif pressed & L.DOWN:
+                if cur == last:
+                    self.opt_mode = "row"
+                    self.say("Mod settings. Press A to open.", interrupt=True)
+                else:
+                    self.opt_inject = (L.DOWN, now + 0.12)
+            elif pressed & L.UP:
+                if cur == 0:
+                    self.opt_mode = "row"
+                    self.say("Mod settings. Press A to open.", interrupt=True)
+                else:
+                    self.opt_inject = (L.UP, now + 0.12)
+        elif mode == "row":
             self.set_block(NAV)
-            row = MOD_ROWS[self.mod_row]
-            if pressed & (L.UP | L.DOWN):
-                self.mod_row = (self.mod_row + (1 if pressed & L.DOWN else -1)) % len(MOD_ROWS)
-                self.say(self.row_words(MOD_ROWS[self.mod_row]), interrupt=True)
-            elif pressed & (L.LEFT | L.RIGHT) and row in self.volumes:
-                v = round(self.volumes[row] * 10 + (1 if pressed & L.RIGHT else -1)) / 10.0
-                self.volumes[row] = max(0.0, min(2.0, v))
-                self.apply_sound_settings()
-                self.save_settings()
-                self.say("%d percent" % round(self.volumes[row] * 100), interrupt=True)
-                self.preview(row)
-            elif row == "sounds" and pressed & (L.LEFT | L.RIGHT | L.A):
-                self.sounds_on = not self.sounds_on
-                self.apply_sound_settings()
-                self.save_settings()
-                self.say("Mod sounds %s." % ("on" if self.sounds_on else "off"), interrupt=True)
-            elif (row == "back" and pressed & L.A) or pressed & (L.B | L.START):
-                self.opt_mode = "row"
-                self.say("Mod settings.", interrupt=True)
+            if self.opt_inject:
+                pass
+            elif pressed & L.UP:
+                self.opt_mode = None
+                if cur == last:
+                    self.say(names[last], interrupt=True)
+                else:
+                    self.opt_inject = (L.UP, now + 0.12)       # (round to the last row: the game's line is said)
+            elif pressed & L.DOWN:
+                self.opt_mode = None
+                if cur == 0:
+                    self.say(names[0], interrupt=True)
+                else:
+                    self.opt_inject = (L.DOWN, now + 0.12)
+            elif pressed & L.A:
+                self.opt_mode = "menu"
+                self.mod_row = 0
+                self.say("Mod settings. Up and down to choose, left and right to change, B to go back. "
+                         + self.row_words(MOD_ROWS[0]), interrupt=True)
+            elif pressed & (L.B | L.START):
+                self.opt_mode = None
+                self.say(names[cur], interrupt=True)
+        elif mode == "menu":
+            self.menu_keys(pressed)
 
     def poll_quit_question(self, now):
         """The "Quit?" question under Quit Game: the game draws its Yes and No all the time, so

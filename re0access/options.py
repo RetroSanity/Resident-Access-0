@@ -186,7 +186,8 @@ class OptionsMixin:
                     out.append((c, h, "%s percent seen" % m.group(1)))
                     continue
             if w in ("Default", "Options", "Keyboard", "Controller") and \
-                    (getattr(self, "opt_screen", None) is not None or now - getattr(self, "opt_whole_at", -99.0) < 3.0):
+                    (getattr(self, "opt_screen", None) is not None or now - getattr(self, "opt_whole_at", -99.0) < 3.0
+                     or now - getattr(self, "opt_closed_at", -99.0) < 3.0):
                 continue            # (the menu's heading and the controls screen's buttons, laid out
                                     # again as its screens change: the mod says the controls' settings)
             if video_row and w not in VIDEO_ROWS and (re.match(r"^\d+x\d+$", w) or w.endswith("Hz") or w in
@@ -207,7 +208,8 @@ class OptionsMixin:
         return a + b if a is not None and b is not None and a + b < 20 else None
 
     def opt_words(self, w):
-        """What to say for a line of the Options menu, or None (not one of its lines)."""
+        """What to say for a line of the Options menu, or None (not one of its lines). (In its
+        screens A keeps the changes and B goes back without them.)"""
         if w in TOP_NAMES:
             i = self.opt_top_row()
             if i is not None:
@@ -216,7 +218,8 @@ class OptionsMixin:
                 self.opt_top_names[i] = TOP_NAMES[w]     # (the rows this menu has: learnt as they are said)
             return "%s. %s" % (TOP_NAMES[w], w)
         if w in DISPLAY_VALUES:
-            return "Display: %s. %s" % (DISPLAY_VALUES[w], w)
+            hint = self.opt_hint() if getattr(self, "opt_screen", None) != VT_OPT_DISPLAY else ""
+            return "Display: %s. %s %s" % (DISPLAY_VALUES[w], w, hint)
         if w in BONUS_ROWS:
             return "%s. %s" % (BONUS_ROWS[w], w)
         if w in MONITOR_TABS:
@@ -226,7 +229,7 @@ class OptionsMixin:
             val = self.opt_video_value(row)
             words = "%s: %s" % (name, val) if val else name
             if getattr(self, "opt_screen", None) != VT_OPT_VIDEO:
-                words = "Video, " + words       # (the screen opening)
+                words = ", ".join(w for w in ("Video", words, self.opt_hint()) if w)   # (the screen opening)
             return words
         return None
 
@@ -271,6 +274,7 @@ class OptionsMixin:
             if getattr(self, "opt_screen", None) is not None and now - getattr(self, "opt_screen_at", 0.0) > 1.5:
                 self.opt_screen = None
                 self.opt_state = None
+                self.opt_closed_at = now
                 self.title_seen = None      # (back on the title screen's menu: its row is said again)
             if getattr(self, "opt_screen", None) is None:
                 self.poll_extras()
@@ -350,9 +354,15 @@ class OptionsMixin:
                  VT_OPT_MONITOR: "Brightness", VT_OPT_VIDEO: "Video", VT_OPT_DISPLAY: "Display",
                  VT_OPT_BONUS: "Bonus"}.get(vt, "")
         row = self.opt_row_words(vt, st)
-        if vt == VT_OPT_MONITOR and st[2] is not None:
-            row = "game brightness %d" % st[2]
-        return ", ".join(w for w in (title, row) if w)
+        return ", ".join(w for w in (title, row, self.opt_hint()) if w)
+
+    def opt_hint(self):
+        """Once a run, on opening one of the menu's screens: A keeps the changes made there, B goes
+        back without them."""
+        if getattr(self, "opt_hinted", False):
+            return ""
+        self.opt_hinted = True
+        return "A to keep changes, B to cancel"
 
     def opt_change_words(self, vt, old, st):
         if vt == VT_OPT_MONITOR:
@@ -392,8 +402,8 @@ class OptionsMixin:
                 self.extras_row = row
                 self.say_menu(EXTRAS[row])
         elif sub != prev:
-            if sub == 32 and prev is not None:
-                self.title_seen = None      # (back on the main menu: its row is said again)
+            if sub == 32 and prev not in (None, 31, 32):
+                self.title_seen = None      # (back on the main menu from Extras: its row is said again)
             elif sub == 51:
                 self.say_menu("Manual")
             elif sub == 53:

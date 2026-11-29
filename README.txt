@@ -35,6 +35,9 @@ What it reads by itself
   list and Game Setup, as you move through them.
 - The Options menu: each row by name with its setting (Display, Audio,
   Controls, Brightness, Language, Video), and each setting as you change it.
+  In its screens A keeps your changes and B goes back without them.
+- Mod settings are on the title screen's main menu too: down from Extras, or
+  up from Load Game.
 - Extras: Manual (its page), Gallery, Credits and Wesker Mode; and the Leech
   Hunter menu, with its How To Play page read out.
 - Every message in play: what you find when you check things, locked doors,
