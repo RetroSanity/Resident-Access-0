@@ -71,6 +71,16 @@ CHECK_LADDERS = {"pl1f": [((1015.0, 1400.0, -10.0), "Ladder down to the lower wa
                           ((1050.0, 1400.0, -210.0), "Ladder up from the lower walkway", "up"),
                           ((165.0, 1400.0, -10.0), "Ladder down to the lower walkway, west end", "down"),
                           ((125.0, 1400.0, -210.0), "Ladder up to the Engine Room door", "up")]}
+# Door zones that reach up past the floor beside them, so auto walk stopped there, the far side
+# of a railing: the zone cut to where you use it (room: [((x, z) of the door, new box)]) - the
+# Laboratory's stairs down to the Cryo Room, used on the lower steps
+DOOR_BOXES = {"pl10": [((79.0, 524.0), ((30.0, -110.0, 545.0), (130.0, -60.0, 590.0)))],
+              # (the Cryo Room's door to the Engine Room, in a recess the main collision file walls
+              # off: the zone cut to the mouth of the recess)
+              "pl1e": [((525.0, 904.0), ((480.0, -10.0, 828.0), (570.0, 10.0, 858.0)))]}
+# (doors gone through by walking on into them, not A: the same stairs, walked on down)
+WALK_IN_DOORS = {"pl10": [(79.0, 524.0, math.pi)],     # (down them: the way they go, then on)
+                 "pl1e": [(85.0, 347.0, 0.0)]}
 # Better names for things, by where they are (room: [((x, z), name)])
 RENAMES = {"pl1d": [((615.0, 424.0), "Floodgate lever: turned once, it lets the water down at the Dam for "
                                      "Billy's lower walkway, and does nothing after")]}
@@ -182,6 +192,17 @@ class RoomList(PushMixin, PoolMixin):
                         th.step_in = True
                         th.face_tol = 0.07
                         th.face = face
+            for (lx, lz), box in DOOR_BOXES.get(name, ()):
+                for th in self.room_data.things:
+                    if th.kind == "door" and math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 30.0:
+                        th.box = box
+                        (x0, y0, z0), (x1, y1, z1) = box
+                        th.pos = ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+                        th.outline = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+            for lx, lz, wface in WALK_IN_DOORS.get(name, ()):
+                for th in self.room_data.things:
+                    if th.kind == "door" and math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 60.0:
+                        th.walk_in = wface
             for (lx, lz), rname in RENAMES.get(name, ()):
                 for th in self.room_data.things:
                     if math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 30.0:
@@ -2297,6 +2318,17 @@ class RoomList(PushMixin, PoolMixin):
         """Up a ladder on the way to a thing in the room above (UP_LADDER): press A at the
         ladder, and once in the room above, walk on to the thing."""
         now = time.monotonic()
+        wi = getattr(self, "walking_in", None)
+        if wi and (now > wi["until"] or self.scene != wi["scene"]):
+            self.walking_in = None
+            self.walker.hold(set())
+            self.walker.tank = False
+        elif wi:
+            _p, h = self.where_me()
+            if h is not None:
+                d = angle_diff(wi["face"], h)
+                self.walker.tank = True
+                self.walker.hold({"left" if d > 0 else "right"} if abs(d) > 0.12 else {"up"})
         tr = getattr(self, "then_retry", None)
         if tr and tr.get("at") and now >= tr["at"]:
             tr["at"] = 0.0
@@ -2358,6 +2390,14 @@ class RoomList(PushMixin, PoolMixin):
                 return
             if words and not words.startswith("Walking"):
                 self.then_retry = None
+        if words and words.startswith("Here") and t is not None and getattr(t, "walk_in", None) is not None \
+                and not self.walker.guide:
+            # (stairs gone through by walking on: turn the way they go, and on till the next room)
+            self.walk_target = None
+            self.stop_walk("Up the stairs." if "up" in t.name.lower() else "Down the stairs.")
+            self.walking_in = {"until": time.monotonic() + 6.0, "scene": self.scene, "face": t.walk_in}
+            self.walker.tank = True
+            return
         wt = getattr(self, "walk_then", None)
         if wt and wt["phase"] == "walk" and words and words.startswith("Here") and t is not None and \
                 t.kind == "door" and t.name == wt["door"] and not wt["guide"]:
