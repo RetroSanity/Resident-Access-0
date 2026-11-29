@@ -27,7 +27,8 @@ START = {"by the ladder": (600.0, 150.0), "middle": (700.0, 150.0), "far": (700.
 CONTROLS = (467.0, 309.0)
 LADDER_FOOT = (570.0, 55.0)
 
-TURN = ("Rebecca turns the railing: at the water controls up on the left, choose Turn the railing "
+TURN = ("Rebecca turns the railing (Y to play as her): at the water controls up on the left, choose "
+        "Turn the railing "
         "right. ")
 
 
@@ -47,6 +48,8 @@ class PoolMixin:
         except Exception:
             return None
         crates, gate = [], None
+        if sum(1 for _a, p in objs if p[1] > -250.0) > 1:
+            return None         # (the pit filled: the crates afloat, the puzzle done)
         for a, p in objs:
             if p[1] > -100.0:
                 gate = a
@@ -102,117 +105,253 @@ class PoolMixin:
             names[c[0]] = nm
         return names
 
+    def pool_billy(self):
+        """Billy's (x, y, z) cm, and the crate he is standing on (a key of pool_objs) or None."""
+        for nm, obj in self.game.characters():
+            if nm == "Billy":
+                p = self.game.local_pos(obj)
+                return p
+        return None
+
     def pool_step(self):
-        """(number, words, spot (x, z) cm or None, way to face or None, who) for what to do next."""
+        """dict: n (step 1-9, 0 when off), words (the step), how (what Billy does now to get on with
+        it, or ""), spot (x, z) cm to stand or None, face (way to face) or None, act (on arriving:
+        "push", "climb", "jump", "walk" or None), who ("Billy"/"Rebecca"), ladder ("down"/"up" to
+        use the ladder instead)."""
         o = self.pool_objs()
         if o is None:
             return None
-        sx, sz = o["silver"]
-        lx, lz = o["by the ladder"]
-        mx, mz = o["middle"]
-        fx, fz = o["far"]
+        bp = self.pool_billy()
+        S = o["silver"]
+        L = o["by the ladder"]
+        M = o["middle"]
+        F = o["far"]
         along = o["along"]
-        east = sx >= 790.0
-        off = (0, "The crates are not where the guide expects them. Leave the room and come back "
-                  "to put the crates and the railing back, then start again from step 1.", None, None, None)
-        if abs(fx - 700.0) > 30.0 or fz < 500.0:
+        east = S[0] >= 798.0     # (right up against the wall: a little short and it catches on the
+                                 # middle crate going back)
+
+        def st(n, words, how="", spot=None, face=None, act=None, who="Billy", ladder=None):
+            return {"n": n, "words": words, "how": how, "spot": spot, "face": face, "act": act,
+                    "who": who, "ladder": ladder}
+        off = st(0, "The crates are not where the guide expects them. Leave the room and come back "
+                    "to put the crates and the railing back, then start again from step 1.")
+        if bp is None:
             return off
-        if lz >= 500.0 and mz >= 500.0:
-            return (9, "Done: the three wooden crates are along the far wall. Billy climbs the ladder "
-                       "out of the pit, then Rebecca chooses Fill or drain the water at the controls. "
-                       "The crates float up as a bridge along the far wall: cross it from the left and "
-                       "turn left for the Handle.", None, None, "Rebecca")
-        if lz < 200.0 and abs(mx - 700.0) < 15.0 and mz < 200.0:
-            # (the wooden crates not touched yet: the silver crate first)
-            if 200.0 <= sz <= 300.0 and not east:
-                if along:
-                    return (1, "The railing has been turned too early. " + TURN.replace("right", "left") +
-                            "once, to put it back across the pit.", None, None, "Rebecca")
-                return (1, "Step 1 of 8. Billy pushes the silver crate right, east, until it stops "
-                           "against the wall. Push it from its left side. To get there: down the ladder, "
-                           "along the gap behind the crates to its right-hand end, down the right lane "
-                           "to beside the silver crate, climb onto it from the right (hold forward and "
-                           "press A), walk across it and get down off its left side.",
-                        (sx - 85.0, sz), math.pi / 2, "Billy")
-            if 200.0 <= sz <= 300.0 and east:
-                if not along:
-                    return (2, "Step 2 of 8. " + TURN + "First Billy climbs onto the silver crate, "
-                               "from its left side, to be out of the railing's way.",
-                            (sx - 85.0, sz), math.pi / 2, "Rebecca")
-                return (3, "Step 3 of 8. Billy gets down off the front of the silver crate, the side "
-                           "towards the far wall, then pushes it back, north, against the back wall.",
-                        (sx, sz + 85.0), math.pi, "Billy")
-            if east and 60.0 <= sz < 200.0:
-                if not along:
-                    return (3, "The railing has been turned again. " + TURN + "once more.",
-                            None, None, "Rebecca")
-                if sz > 125.0:
-                    return (3, "Step 3 of 8. Keep pushing the silver crate north, against the back "
-                               "wall.", (sx, sz + 85.0), math.pi, "Billy")
-                return (4, "Step 4 of 8. Billy pushes the ladder crate, the wooden one by the ladder, "
-                           "south, towards the far wall, until it stops beside the crate already there. Push it from "
-                           "the gap along the back wall: from beside the silver crate, climb onto the "
-                           "middle crate from the right, walk onto the ladder crate, get "
-                           "down off its back into the gap, and turn round to face the far wall.",
-                        (lx, lz - 85.0), 0.0, "Billy")
+        bx, by, bz = bp
+        up = by > -100.0
+        top = None
+        if -260.0 < by <= -100.0:
+            top = min(("silver", "by the ladder", "middle", "far"),
+                      key=lambda k: math.hypot(o[k][0] - bx, o[k][1] - bz))
+        floor = by <= -260.0
+        names = {"silver": "silver crate", "by the ladder": "ladder crate", "middle": "middle crate",
+                 "far": "far crate"}
+
+        def on_top_jump(face, side):
+            # (from the middle of the crate: off a corner he lands against the next crate, and
+            # the game will not let him)
+            cx, cz = o[top]
+            return st(0, "", "Billy: turn to face %s and get down off the %s: hold up on the d-pad to "
+                             "the edge, then press A." % (side, names[top]), (cx, cz), face, "jump")
+
+        def climb(key, side, face, spot):
+            return ("Billy: climb onto the %s from its %s side." % (names[key], side), spot, face, "climb")
+
+        def go_down():
+            return st(0, "", "Billy: go down the ladder into the pit.", None, None, None, "Billy", "down")
+
+        if abs(F[0] - 700.0) > 30.0 or F[1] < 500.0:
             return off
-        if sz > 200.0 or not east:
+        if L[1] >= 500.0 and M[1] >= 500.0:
+            r = st(9, "Done: the three wooden crates are along the far wall. Billy climbs the ladder out "
+                      "of the pit, then Rebecca chooses Fill or drain the water at the controls. The "
+                      "crates float up as a bridge along the far wall: cross it from the left and turn "
+                      "left for the Handle.", who="Rebecca")
+            if floor:
+                r.update(how="Billy: climb the ladder out of the pit.", who="Billy", ladder="up")
+            return r
+        fresh = L[1] < 200.0 and abs(M[0] - 700.0) < 15.0 and M[1] < 200.0
+        if fresh and 200.0 <= S[1] <= 300.0 and not east:
+            if along:
+                return st(1, "The railing has been turned too early. " + TURN.replace("right", "left") +
+                          "once, to put it back across the pit.", who="Rebecca")
+            r = st(1, "Step 1 of 8. Billy pushes the silver crate right, east, until it stops against "
+                      "the wall, from its left side.")
+            if up:
+                r.update(go_down())
+            elif top == "silver":
+                r.update(on_top_jump(-math.pi / 2, "left"))
+            elif floor and abs(bz - S[1]) < 45.0 and bx < S[0]:
+                r.update(how="Billy: push it right.", spot=(S[0] - 85.0, S[1]), face=math.pi / 2, act="push")
+            elif floor:
+                how, spot, face, act = climb("silver", "right", -math.pi / 2, (S[0] + 85.0, S[1]))
+                r.update(how="Billy: along the gap behind the crates to its right-hand end, down the "
+                             "right lane, and climb onto the silver crate from its right side.",
+                         spot=spot, face=face, act=act)
+            else:
+                r.update(how="Billy: get down off the %s and go round to the silver crate's right side."
+                             % names[top])
+            return r
+        if fresh and 200.0 <= S[1] <= 300.0 and east:
+            if not along:
+                r = st(2, "Step 2 of 8. " + TURN + "Billy first climbs onto the silver crate, out of "
+                          "the railing's way.", who="Rebecca")
+                if floor and bx < S[0] - 40.0 and abs(bz - S[1]) < 60.0:
+                    how, spot, face, act = climb("silver", "left", math.pi / 2, (S[0] - 85.0, S[1]))
+                    r.update(how=how, spot=spot, face=face, act=act, who="Billy")
+                elif floor and bz < S[1] - 40.0:
+                    how, spot, face, act = climb("silver", "back", 0.0, (S[0], S[1] - 85.0))
+                    r.update(how=how, spot=spot, face=face, act=act, who="Billy")
+                elif floor:
+                    r.update(how="Billy: climb onto the silver crate.", who="Billy")
+                return r
+            r = st(3, "Step 3 of 8. Billy pushes the silver crate back, north, against the back wall, "
+                      "from its front.")
+            if top == "silver":
+                r.update(on_top_jump(0.0, "the far wall"))
+            elif floor and bz > S[1] + 40.0 and bx > 740.0:
+                r.update(how="Billy: push it back.", spot=(S[0], S[1] + 85.0), face=math.pi, act="push")
+            elif floor and bx < S[0] - 40.0:
+                how, spot, face, act = climb("silver", "left", math.pi / 2, (S[0] - 85.0, S[1]))
+                r.update(how=how + " Then get down off its front.", spot=spot, face=face, act=act)
+            elif floor:
+                how, spot, face, act = climb("silver", "back", 0.0, (S[0], S[1] - 85.0))
+                r.update(how=how + " Then get down off its front.", spot=spot, face=face, act=act)
+            elif up:
+                r.update(go_down())
+            return r
+        if fresh and east and 60.0 <= S[1] < 200.0:
+            if not along:
+                return st(3, "The railing has been turned again. " + TURN + "once more.", who="Rebecca")
+            if S[1] > 125.0:
+                r = st(3, "Step 3 of 8. Keep pushing the silver crate back, north, until it stops "
+                          "against the back wall.")
+                if floor and bz > S[1]:
+                    r.update(how="Billy: push it back.", spot=(S[0], S[1] + 85.0), face=math.pi, act="push")
+                return r
+            r = st(4, "Step 4 of 8. Billy pushes the ladder crate, the wooden one by the ladder, south "
+                      "to the far wall, beside the far crate, from the gap behind it.")
+            if floor and bz < 100.0 and bx < 680.0:
+                r.update(how="Billy: in the gap behind the ladder crate, turn to face the far wall and "
+                             "push.", spot=(L[0], L[1] - 85.0), face=0.0, act="push")
+            elif top == "by the ladder":
+                r.update(on_top_jump(math.pi, "the back wall"))
+            elif top == "middle":
+                r.update(how="Billy: walk left onto the ladder crate.", spot=(bx, bz), face=-math.pi / 2,
+                         act="walk")
+            elif top == "silver":
+                r.update(on_top_jump(0.0, "the far wall"))
+            elif floor and bx > 740.0 and bz < 300.0:
+                how, spot, face, act = climb("middle", "right", -math.pi / 2, (M[0] + 85.0, M[1]))
+                r.update(how=how + " Then walk onto the ladder crate and get down off its back.",
+                         spot=spot, face=face, act=act)
+            elif up:
+                r.update(how="Billy: go down the ladder; the gap behind the ladder crate is at its "
+                             "foot.", ladder="down")
+            return r
+        if fresh:
             return off
-        if lz < 500.0:
-            if abs(lx - 600.0) > 20.0:
+        if S[1] > 200.0 or not east:
+            return off
+        if L[1] < 500.0:
+            if abs(L[0] - 600.0) > 20.0:
                 return off
             if not along:
-                return (4, "The railing has been turned too early. " + TURN.replace("right", "left") +
-                        "once, to put it back down the middle.", None, None, "Rebecca")
-            return (4, "Step 4 of 8. Keep pushing the ladder crate south, until it stops beside the "
-                       "far crate.", (lx, lz - 85.0), 0.0, "Billy")
-        # (the crate by the ladder is at the far wall: the middle one next)
-        if mx < 790.0 and mz < 265.0 and abs(mx - 700.0) < 15.0:
+                return st(4, "The railing has been turned too early. " + TURN.replace("right", "left") +
+                          "once, to put it back down the middle.", who="Rebecca")
+            r = st(4, "Step 4 of 8. Keep pushing the ladder crate south until it stops beside the far "
+                      "crate.")
+            if floor and bz < L[1] and abs(bx - L[0]) < 60.0:
+                r.update(how="Billy: push it.", spot=(L[0], L[1] - 85.0), face=0.0, act="push")
+            return r
+        # (the ladder crate is at the far wall: the middle one next)
+        if M[0] < 790.0 and M[1] < 265.0 and abs(M[0] - 700.0) < 15.0:
             if along:
-                return (5, "Step 5 of 8. " + TURN + "Billy waits in the gap along the back wall, out "
-                           "of its way.", LADDER_FOOT, None, "Rebecca")
-            return (6, "Step 6 of 8. Billy pushes the middle crate south, from the gap along "
-                       "the back wall, until it stops against the railing.",
-                    (mx, mz - 85.0), 0.0, "Billy")
-        if mx < 790.0 and mz >= 265.0:
+                r = st(5, "Step 5 of 8. " + TURN + "Billy waits in the gap along the back wall, out of "
+                          "its way.", who="Rebecca")
+                if floor and bz > 120.0:
+                    r.update(how="Billy: walk back up the left lane to the gap along the back wall.",
+                             spot=(600.0, 60.0), who="Billy")
+                return r
+            r = st(6, "Step 6 of 8. Billy pushes the middle crate south, from the gap behind it, until "
+                      "it stops against the railing.")
+            if floor and bz < M[1]:
+                r.update(how="Billy: in the gap behind the middle crate, face the far wall and push.",
+                         spot=(M[0], M[1] - 85.0), face=0.0, act="push")
+            return r
+        if M[0] < 790.0 and M[1] >= 265.0:
             if along:
                 return off
-            return (6, "Step 6 of 8. Now push the middle crate right, east, until it stops against the "
-                       "wall. Push it from its left side.", (mx - 85.0, mz), math.pi / 2, "Billy")
-        if mx >= 790.0 and mz < 500.0:
+            r = st(6, "Step 6 of 8. Now Billy pushes the middle crate right, east, until it stops "
+                      "against the wall, from its left side.")
+            if floor:
+                r.update(how="Billy: push it right.", spot=(M[0] - 85.0, M[1]), face=math.pi / 2, act="push")
+            return r
+        if M[0] >= 790.0 and M[1] < 500.0:
             if not along:
-                return (7, "Step 7 of 8. " + TURN + "First Billy goes back to the gap along the back "
-                           "wall, away from the railing.", LADDER_FOOT, None, "Rebecca")
-            return (8, "Step 8 of 8. Billy pushes the middle crate, now by the right wall, south to "
-                       "the far wall, beside the other two. Push it from its back, between it and the silver crate.",
-                    (mx, mz - 85.0), 0.0, "Billy")
+                r = st(7, "Step 7 of 8. " + TURN + "Billy first goes back to the gap along the back wall, "
+                          "away from the railing.", who="Rebecca")
+                if floor and bz > 120.0:
+                    r.update(how="Billy: walk up the left lane to the gap along the back wall.",
+                             spot=(600.0, 60.0), who="Billy")
+                return r
+            r = st(8, "Step 8 of 8. Billy pushes the middle crate, now by the right wall, south to the "
+                      "far wall beside the other two, from behind it, between it and the silver crate.")
+            if floor:
+                r.update(how="Billy: behind the middle crate, face the far wall and push.",
+                         spot=(M[0], M[1] - 85.0), face=0.0, act="push")
+            return r
         return off
 
     def pool_thing(self):
-        """The puzzle in the Puzzles list: "Crate puzzle", at the place to stand for the next push
-        (or the next crate to push), facing the way to push."""
+        """The puzzle in the Puzzles list: "Crate puzzle", at the place to stand for what Billy does
+        next (facing the way to push, climb or jump), or the ladder, or Rebecca's controls."""
         st = self.pool_step()
         if st is None:
             return None
-        n, words, spot, face, who = st
+        rd = self.room_data
+        if st["ladder"] and rd:
+            want = (lambda th: th.pos[1] > -100.0) if st["ladder"] == "down" else (lambda th: th.pos[1] <= -100.0)
+            lads = [th for th in rd.things if th.kind == "ledge" and want(th)]
+            if lads:
+                lt = lads[0]
+                t = R.Thing("ledge", "Crate puzzle", lt.pos, lt.box, puzzle=True)
+                for k in ("step", "step_in", "face", "face_tol", "way", "outline"):
+                    if hasattr(lt, k):
+                        setattr(t, k, getattr(lt, k))
+                t.pool = True
+                return t
+        spot = st["spot"]
         if spot is None:
-            o = self.pool_objs() or {}
-            x, z = o.get("silver", (700.0, 250.0))
-            if who == "Rebecca":
+            if st["who"] == "Rebecca":
                 x, z = CONTROLS
-            y = 75.0 if who == "Rebecca" and spot is None else -300.0
+                y = 75.0
+            else:
+                o = self.pool_objs() or {}
+                x, z = o.get("silver", (700.0, 250.0))
+                y = -300.0
         else:
             x, z = spot
-            y = -300.0
-        r = 15.0
+            bp = self.pool_billy()
+            y = bp[1] if bp and st["act"] in ("jump", "walk") else -300.0
+        r = 8.0
         t = R.Thing("check", "Crate puzzle", (x, y, z), ((x - r, y - 10.0, z - r), (x + r, y + 10.0, z + r)),
                     puzzle=True, stand=True,
                     outline=[(x - r, z - r), (x + r, z - r), (x + r, z + r), (x - r, z + r)])
         t.pool = True
-        if face is not None:
-            t.face = face
-            t.arrive_words = ("Here, facing the silver crate. Hold forward and press A to climb onto it."
-                              if n == 2 else "Here, facing the crate. Hold forward to push it.")
+        if spot is None and st["who"] == "Rebecca":
+            t.face = math.pi / 2
+            t.face_tol = 0.1
+            pick = ("Fill or drain the water" if st["n"] == 9 else
+                    "Turn the railing left" if "railing left" in st["words"] else "Turn the railing right")
+            t.arrive_words = "At the water controls. Press A, then choose %s." % pick
+        if st["face"] is not None:
+            t.face = st["face"]
+            t.face_tol = 0.06
+            t.arrive_words = {"push": "Here, facing the crate. Hold up on the d-pad to push it.",
+                              "climb": "Here, facing the crate. Hold up on the d-pad and press A to climb onto it.",
+                              "jump": "Facing the way down. Hold up on the d-pad to the edge, then press A.",
+                              "walk": "Facing that way. Hold up on the d-pad to walk across."}.get(st["act"], "Here.")
         return t
 
     CRATE_NAMES = (("silver", "Silver crate"), ("by the ladder", "Ladder crate"),
@@ -226,7 +365,7 @@ class PoolMixin:
         if not o:
             return []
         st = self.pool_step()
-        nxt = self.STEP_CRATE.get(st[0]) if st else None
+        nxt = self.STEP_CRATE.get(st["n"]) if st else None
         out = []
         for key, name in self.CRATE_NAMES:
             x, z = o[key]
@@ -240,7 +379,9 @@ class PoolMixin:
 
     def pool_words(self, t=None):
         st = self.pool_step()
-        return st[1] if st else ""
+        if not st:
+            return ""
+        return (st["words"] + " " + st["how"]).strip()
 
     def pool_extra(self):
         """Circles (x, y, z mm, radius) for auto walk to keep clear of: the crates and the
@@ -265,7 +406,8 @@ class PoolMixin:
         return tuple(out)
 
     def poll_pool(self):
-        """Say each next step of the crate puzzle as the one before is done."""
+        """Say each next step of the crate puzzle as the one before is done, and what Billy does
+        next as he gets on (on a crate, off it, at the gap)."""
         if not self.pool_here():
             self.pool_said = None
             return
@@ -276,13 +418,13 @@ class PoolMixin:
         st = self.pool_step()
         if st is None:
             return
-        key = (self.scene, st[0], st[1][:40])
+        key = (self.scene, st["n"], st["words"][:40], st["how"][:40])
         said = getattr(self, "pool_said", None)
         if said is None:
             self.pool_said = key        # (coming into the room: not said till asked)
             return
         if key != said:
-            # (a step only counts once it has held for a moment: a crate still sliding)
+            # (counts only once it has held for a moment: a crate still sliding, a landing)
             if getattr(self, "pool_seen", None) != key:
                 self.pool_seen = key
                 self.pool_seen_at = now
@@ -290,5 +432,10 @@ class PoolMixin:
             if now - self.pool_seen_at < 1.2:
                 return
             self.pool_said = key
-            logging.info("pool step %s", st[0])
-            self.say(("Stop. " if said[1] != st[0] or st[0] in (4, 6, 8) else "") + st[1], interrupt=True)
+            logging.info("pool step %s: %s", st["n"], st["how"])
+            if key[:3] != said[:3]:
+                words = ("Stop. " if said[1] in (1, 3, 4, 6, 8) else "") + st["words"] + " " + st["how"]
+            else:
+                words = st["how"]
+            if words.strip():
+                self.say(words.strip(), interrupt=True)

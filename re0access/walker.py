@@ -116,12 +116,20 @@ class Walker:
             self.link.block = self.link.block & ~B
             self.link.push()
             return
-        lx = (-32000 if "left" in wanted else 0) + (32000 if "right" in wanted else 0)
-        ly = (32000 if "up" in wanted else 0) + (-32000 if "down" in wanted else 0)
-        self.link.stick = (lx, ly) if wanted & {"left", "right", "up", "down"} else None
-        from .link import B, A
+        from .link import B, A, UP, DOWN, LEFT, RIGHT
+        dpad = 0
+        if getattr(self, "tank", False):
+            # (the d-pad: always turn on the spot and step the way you face, whatever the camera -
+            # for lining up exactly, where the stick's turning drifts)
+            dpad = (UP if "up" in wanted else 0) | (DOWN if "down" in wanted else 0) | \
+                   (LEFT if "left" in wanted else 0) | (RIGHT if "right" in wanted else 0)
+            self.link.stick = None
+        else:
+            lx = (-32000 if "left" in wanted else 0) + (32000 if "right" in wanted else 0)
+            ly = (32000 if "up" in wanted else 0) + (-32000 if "down" in wanted else 0)
+            self.link.stick = (lx, ly) if wanted & {"left", "right", "up", "down"} else None
         # (B is the game's run button; X would open the item screen)
-        self.link.add = (B if "run" in wanted else 0) | (A if "a" in wanted else 0)
+        self.link.add = (B if "run" in wanted else 0) | (A if "a" in wanted else 0) | dpad
         # (the player's own run button held while walking: the walker decides when it runs, so the
         # last steps and the sharp bends are still walked)
         self.link.block = (self.link.block | B) if self.goal is not None else (self.link.block & ~B)

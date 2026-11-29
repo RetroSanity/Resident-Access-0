@@ -68,10 +68,14 @@ What it reads by itself
   the number the dial shows each time you turn it, and again after the game
   asks for the next digit. The code is in the Leech Growth Records.
 - The Water Pool's crate puzzle: "Crate puzzle" in the Puzzles list (each
-  crate is listed there too: Silver, Ladder, Middle and Far crate) says the
-  next step (which crate Billy pushes and which way, or when Rebecca turns
-  the railing), auto walks to the side to push from, and says the next step
-  as each one is done. The water controls' choices are read as "Fill or
+  crate is listed there too: Silver, Ladder, Middle and Far crate, the next
+  one to push marked) says the next step and what Billy does now: which crate
+  to climb onto or get down off, which side to push from, or when Rebecca
+  turns the railing at the water controls. Picking it auto walks there (down
+  the ladder too) and turns to face the right way; then hold up on the d-pad
+  to push, or up and A to climb or get down. Each next step is said as the
+  last one is done. Once the pit is filled, auto walk crosses the crate
+  bridge to the Handle. The water controls' choices are read as "Fill or
   drain the water", "Turn the railing left" and "Turn the railing right".
 - Pictures that carry a clue are described after their words: the Microfilm
   Image (and the projector showing both microfilms) says which number is on

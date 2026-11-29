@@ -59,9 +59,13 @@ SHAFT_ROOMS = {"bt02"}
 # Walls the collision files leave out (mm: x1, z1, x2, z2, bottom, top): the Rec Room's railing
 # along the stairwell down to the Maintenance Area, entered only from its west end
 EXTRA_WALLS = {"pl05": [(5000.0, 5020.0, 7400.0, 5020.0, 0.0, 1000.0)]}
-# (places to get down a ladder whose zone hangs over the drop, out of reach of a walk: where to
-# stand instead and which way to face, then A - the Water Pool's ladder down into the pit)
-LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (481.0, 49.0), math.pi / 2)]}
+# (places to get down a ladder whose zone hangs over the drop, out of reach of a walk: the
+# patch to look at instead (where A reaches from the edge) and which way to face - the Water
+# Pool's ladder down into the pit, A from about 481, 49 facing it)
+LEDGE_STANDS = {"pl0d": [((555.0, 52.0), (533.0, 49.0), math.pi / 2)]}
+# Floors the collision files leave out (mm: x1, z1, x2, z2, height): the Water Pool flooded, the
+# three crates afloat along its far wall as a bridge, level with the floor either side
+EXTRA_FLOORS = {"pl1b": [(5450.0, 4960.0, 8550.0, 5930.0, -30.0)]}
 LOW_HEAD_ROOMS = {"dm09": "sloped", "dm0a": "any", "sh09": "any"}
 
 
@@ -156,9 +160,11 @@ class RoomList(PushMixin, PoolMixin):
                 for th in self.room_data.things:
                     if th.kind == "ledge" and math.hypot(th.pos[0] - lx, th.pos[2] - lz) < 30.0:
                         (_x0, y0, _z0), (_x1, y1, _z1) = th.box
-                        th.box = ((sx - 15.0, y0, sz - 15.0), (sx + 15.0, y1, sz + 15.0))
+                        th.box = ((sx - 9.0, y0, sz - 9.0), (sx + 9.0, y1, sz + 9.0))
                         th.pos = (sx, th.pos[1], sz)
                         th.step = True
+                        th.step_in = True
+                        th.face_tol = 0.07
                         th.face = face
             logging.info("room %s: %s", name, self.room_data.things)
         except Exception:
@@ -175,6 +181,9 @@ class RoomList(PushMixin, PoolMixin):
                     # (a wall the collision files leave out, as two upright triangles)
                     a, b, c, d2 = (x1, lo, z1), (x2, lo, z2), (x2, hi, z2), (x1, hi, z1)
                     self._tris_e += [(a, b, c), (a, c, d2)]
+                for x1, z1, x2, z2, y in EXTRA_FLOORS.get(name, ()):
+                    a, b, c, d2 = (x1, y, z1), (x2, y, z1), (x2, y, z2), (x1, y, z2)
+                    self._tris_e += [(a, c, b), (a, d2, c)]
                 key_a = "scene\\scr\\%sa" % name
                 if key_a in ents:
                     self._tris_a = [tuple(tuple(c * MM for c in p) for p in t)
@@ -1969,8 +1978,10 @@ class RoomList(PushMixin, PoolMixin):
         if lw["release"] and now >= lw["release"]:
             lw["release"] = 0.0
             self.walker.hold(set())
+        self.walker.tank = bool(lw.get("tank"))
         if now - lw["since"] > 90.0 or t is None or y0 is None:
             self.ledge_wait = None
+            self.walker.tank = False
             return
         obj = self.me()
         p = self.game.local_pos(obj) if obj else None
@@ -1981,6 +1992,7 @@ class RoomList(PushMixin, PoolMixin):
             if not guide and not lw["release"] and now >= lw["next"]:
                 if lw["presses"] >= 4:
                     self.ledge_wait = None
+                    self.walker.tank = False
                     self.say("Could not %s here." % ("jump down" if lw["kind"] == "down" else "climb up"),
                              interrupt=True)
                     return
@@ -2007,6 +2019,7 @@ class RoomList(PushMixin, PoolMixin):
             return
         self.ledge_wait = None
         self.ledge_stable = None
+        self.walker.tank = False
         if lw["release"]:
             self.walker.hold(set())
         cur = self.current_target()
@@ -2185,9 +2198,10 @@ class RoomList(PushMixin, PoolMixin):
         if h is None:
             return
         d = angle_diff(fa, h)
-        if abs(d) < 0.15 or time.monotonic() > until:
+        if abs(d) < getattr(t, "face_tol", 0.15) or time.monotonic() > until:
             self.turning = None
             self.walker.hold(set())
+            self.walker.tank = False
             if getattr(self, "walk_ledge", None):
                 self.at_ledge()
                 return
@@ -2208,6 +2222,7 @@ class RoomList(PushMixin, PoolMixin):
             else:
                 self.stop_walk("Here.")
             return
+        self.walker.tank = getattr(t, "face_tol", None) is not None
         self.walker.hold({"left" if d > 0 else "right"})
 
     def make_space(self):
@@ -2223,6 +2238,27 @@ class RoomList(PushMixin, PoolMixin):
 
     def stop_walk(self, words=None):
         t = getattr(self, "walk_target", None)
+        if words and words.startswith("Here") and t is not None and t.kind == "ledge" and \
+                getattr(t, "step_in", False) and not getattr(self, "walk_ledge", None) and \
+                not getattr(self, "ledge_wait", None) and not self.walker.guide:
+            # (a ladder whose top hangs over the drop - the Water Pool's: at the edge facing it,
+            # step in and A, as on the way to something below)
+            if t.face is not None:
+                p, h = self.where_me()
+                if h is not None and abs(angle_diff(t.face, h)) > 0.08 and not getattr(self, "ledge_turned", False):
+                    self.ledge_turned = True
+                    self.walker.stop()
+                    self.turning = (t.face, time.monotonic() + 3.0, t)
+                    return
+            self.ledge_turned = False
+            self.walk_ledge = ("down" if t.pos[1] > -100.0 and "down" in t.name.lower() else "up",)
+            self.ledge_goal = R.Thing("check", "", t.pos, t.box)
+            self.walk_target = None
+            self.at_ledge()
+            self.ledge_goal = None
+            if getattr(self, "ledge_wait", None):
+                self.ledge_wait["tank"] = True
+            return
         gp = getattr(self, "gate_pass", None)
         if gp and gp.get("phase") == "walk":
             if words and words.startswith(("Here", "On the")) and t is not None and getattr(t, "gate_of", None):
@@ -2282,6 +2318,9 @@ class RoomList(PushMixin, PoolMixin):
                     self.turning = (t.face, time.monotonic() + 3.0, t)     # (across the step first)
                     return
                 self.at_ledge()
+                return
+            if t.kind == "ledge" and getattr(t, "face", None) is not None and abs(angle_diff(t.face, h)) > 0.12:
+                self.turning = (t.face, time.monotonic() + 3.0, t)
                 return
             self.stop_walk("Here. Press A.")
             return
