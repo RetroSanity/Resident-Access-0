@@ -56,6 +56,7 @@ SETUP_ROWS = [("Display", ["Wide", "Original"]), ("Control Type", ["Alternate", 
               ("Subtitles", ["On", "Off"])]
 
 TITLE_LOAD = 15               # the title screen object's state while Load Game's slots are up
+VT_LEECH_TITLE = 0x00CDB760   # uGUILeechHunterTitle: +0x2CC the cursor (Start Game, How To Play, Exit)
 VT_SAVE = 0x00CE07E0          # uGUISave: +0x3D0 the slot picked (from 0), +0x3D4 its row on screen (0-5)
 
 # Object classes (their vtables)
@@ -528,7 +529,7 @@ class Game:
             return None
         return v if v in (0, 1) else None
 
-    def find_cached(self, vt, stamp, every=30.0):
+    def find_cached(self, vt, stamp, every=30.0, live=False):
         """find_object in the background (it reads all the game's memory, which takes a few
         seconds): None until it has been found; tried again at most every 30 seconds."""
         found = getattr(self, stamp + "_found", None)
@@ -543,7 +544,7 @@ class Game:
 
         def run():
             try:
-                setattr(self, stamp + "_found", self.find_object(vt))
+                setattr(self, stamp + "_found", self.find_live(vt) if live else self.find_object(vt))
             except Exception:
                 pass
             setattr(self, stamp + "_busy", False)
@@ -768,6 +769,29 @@ class Game:
             return (state, cur, None)
         return (state, cur, items[cur])
 
+    def live(self, obj, vt):
+        """An object of the class that is still in use: a closed screen's object can be left in
+        memory with its class intact; one in use has 1 at +0x10 and a pointer at +0x18."""
+        try:
+            return self.mem.u32(obj) == vt and self.mem.u32(obj + 0x10) == 1 and self.mem.u32(obj + 0x18) != 0
+        except NotReady:
+            return False
+
+    def find_live(self, vt, max_region=0x10000000):
+        """The object of a class still in use (see live), or None."""
+        pat = struct.pack("<I", vt)
+        for base, size in regions(self.mem, max_region):  # noqa
+            try:
+                data = self.mem.read(base, size)
+            except NotReady:
+                continue
+            i = data.find(pat)
+            while i >= 0:
+                if i % 4 == 0 and self.live(base + i, vt):
+                    return base + i
+                i = data.find(pat, i + 1)
+        return None
+
     def find_object(self, vt, max_region=0x10000000):
         """The first object of a class (by its vtable) found in the game's memory, or None. Slow
         (it reads all of the game's data): callers keep what it finds."""
@@ -807,15 +831,31 @@ class Game:
             return None
         return row, vals
 
+    _leech_title = None
+
+    def leech_hunter_menu(self, look=False):
+        """The cursor (from 0: Start Game, How To Play, Exit) on the Leech Hunter title screen
+        while it is up, or None. look: search for its object (in the background) if not known."""
+        try:
+            lt = self._leech_title
+            if not lt or not self.live(lt, VT_LEECH_TITLE):
+                self._leech_title = lt = self.find_cached(VT_LEECH_TITLE, "_leech_tried", 4.0, live=True) if look else None
+            if not lt:
+                return None
+            cur = self.mem.u32(lt + 0x2CC)
+        except NotReady:
+            return None
+        return cur if 0 <= cur < 3 else None
+
     _save = None
 
     def save_row(self):
         """The slot picked on the save / load list (from 0), or None."""
         try:
             sv = self._save
-            if not sv or self.mem.u32(sv) != VT_SAVE:
-                sv = self._save = self.find_cached(VT_SAVE, "_save_tried", 3.0) if self.title() is None \
-                    else self.find_object(VT_SAVE)
+            if not sv or not self.live(sv, VT_SAVE):
+                sv = self._save = self.find_cached(VT_SAVE, "_save_tried", 3.0, live=True) if self.title() is None \
+                    else self.find_live(VT_SAVE)
             if not sv:
                 return None
             row = self.mem.u32(sv + 0x3D0)
