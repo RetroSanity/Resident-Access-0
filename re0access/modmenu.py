@@ -185,10 +185,11 @@ class ModMenu:
     TIP_ITEMS = {
         "Ice Pick": ("Tip for the next fight. When you go back into the Bar Lounge, the Stinger, a giant "
                      "scorpion, attacks. Equip your strongest weapon first, and heal if you need to. "
-                     "Shoot its head, but not while its claws cover its face: those shots bounce off. "
-                     "Step back after each shot or two, and keep away from its claws and tail. "
-                     "Billy can take more hits than Rebecca. A deep thud from its side gets faster as "
-                     "it comes closer, and the aim beep means a shot will hit."),
+                     "Aim at it and keep shooting: the aim beep means a shot will hit, and every shot "
+                     "that hits hurts it. When you hear Strike coming, it is about to lash out, a "
+                     "couple of seconds later: move away from it. A deep thud from its side gets "
+                     "faster as it comes closer. You are told when your gun is empty. Billy can take "
+                     "more hits than Rebecca."),
     }
 
     def tip_item_taken(self):

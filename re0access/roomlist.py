@@ -102,6 +102,11 @@ UP_LADDER = {"pl03": [("Red tank", "pl02", "Red tank", "Ladder up to Generator R
 # Bosses: a thud from their side while they live, faster as they near you; a tip as they are met
 BOSS_KINDS = {0x31, 0x3A, 0x3C, 0x37, 0x38, 0x45, 0x46, 0x47}
 BOSS_TIPS = {}      # (said as a boss is first met; the Stinger's is given on the Ice Pick: modmenu)
+# What a boss is doing, from a byte of its own (found from a recording of the fight): the warning
+# said as it starts the move that leads to a strike. The Stinger (+0x4A4): 255 waiting, 2 coming
+# on, 3 rearing up (a strike follows about two and a half seconds later), 5 7 9 10 its strikes,
+# 4 drawing back, 1 turning. Every handgun shot hit it, whatever it was doing.
+BOSS_WARN = {0x31: (0x4A4, (3,), "Strike coming!")}
 
 
 class RoomList(PushMixin, PoolMixin):
@@ -607,6 +612,7 @@ class RoomList(PushMixin, PoolMixin):
         self._hp_scene = self.scene
         boss = next(((o, k, pos, hp) for o, k, pos, hp in es if hp > 0 and k in BOSS_KINDS), None)
         self.boss_record(boss, now)
+        self.boss_warn(boss)
         if boss and boss[0] not in self.__dict__.setdefault("_boss_told", set()):
             self._boss_told.add(boss[0])
             tip = BOSS_TIPS.get(boss[1])
@@ -621,6 +627,22 @@ class RoomList(PushMixin, PoolMixin):
             pass
         else:
             beeps.calm()
+
+    def boss_warn(self, boss):
+        """Say a boss's warning as it starts the move that leads to a strike."""
+        warn = BOSS_WARN.get(boss[1]) if boss else None
+        if not warn:
+            self._boss_move = None
+            return
+        try:
+            move = self.game.mem.u8(boss[0] + warn[0])
+        except Exception:
+            return
+        was = getattr(self, "_boss_move", None)
+        self._boss_move = (boss[0], move)
+        if was and was[0] == boss[0] and was[1] != move and move in warn[1]:
+            logging.info("boss move %d: warned", move)
+            self.say(warn[2], interrupt=True)
 
     def boss_thud(self, boss):
         """A boss in the room: a thud from its side, faster as it gets nearer (Mod settings has its
