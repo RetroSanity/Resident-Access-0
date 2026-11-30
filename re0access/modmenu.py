@@ -188,7 +188,7 @@ class ModMenu:
                      "Aim at it and keep shooting: the aim beep means a shot will hit, and every shot "
                      "that hits hurts it. When you hear Strike coming, it is about to lash out, a "
                      "couple of seconds later: move away from it. A deep thud from its side gets "
-                     "faster as it comes closer. You are told when your gun is empty. Billy can take "
+                     "faster as it comes closer. Billy can take "
                      "more hits than Rebecca."),
     }
 

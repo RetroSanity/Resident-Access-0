@@ -899,40 +899,6 @@ class App(RoomList, ModMenu, OptionsMixin):
         name = names[item] if 0 < item < len(names) else "Weapon"
         self.say("%s equipped." % name, interrupt=False)
 
-    # The ammo each gun takes (the Hunting Gun takes shotgun shells)
-    AMMO_FOR = {"Handgun": ("Handgun Ammo",), "Custom Handgun": ("Handgun Ammo",),
-                "Hunting Gun": ("Shotgun Ammo",), "Shotgun": ("Shotgun Ammo",),
-                "Magnum": ("Magnum Ammo",), "Magnum Revolver": ("Magnum Ammo",),
-                "Grenade Launcher": ("Grenades", "Acid Grenades", "Napalm Grenades"),
-                "Sub-Machinegun": ("Machinegun Ammo",)}
-
-    def poll_ammo(self):
-        """Say when the gun in hand runs empty, and whether you, or your partner, have ammo for
-        it (a gun clicking empty makes no sound you would know from a shot)."""
-        c = self.game.controlled()
-        eq = self.game.equipped(c[0]) if c else None
-        inv = self.game.inventory(c[0]) if c else []
-        names = self.item_names() or []
-        if eq is None or not 0 <= eq < len(inv) or not names:
-            self.ammo_was = None
-            return
-        item, n = inv[eq]
-        name = names[item] if 0 < item < len(names) else None
-        key = (c[0], eq, item)
-        was = getattr(self, "ammo_was", None)
-        self.ammo_was = (key, n)
-        if not was or was[0] != key or name not in self.AMMO_FOR or not (was[1] > 0 and n == 0):
-            return
-        kinds = self.AMMO_FOR[name]
-        if any(0 < i < len(names) and names[i] in kinds and m > 0 for i, m in inv):
-            self.say("%s empty." % name, interrupt=True)
-            return
-        mate = [w for w, _o in self.game.characters() if w != c[0]]
-        theirs = mate and any(0 < i < len(names) and names[i] in kinds and m > 0
-                              for i, m in self.game.inventory(mate[0]))
-        self.say("%s empty, and you have no ammo for it. %sChange weapons on the item screen."
-                 % (name, "%s has some. " % mate[0] if theirs else ""), interrupt=True)
-
     def whose_items(self, said):
         """On the item screen with your partner there, say whose items the cursor is on when that
         changes: Y shows the other one's items (and makes them the one you play), and changing an
@@ -1033,7 +999,7 @@ class App(RoomList, ModMenu, OptionsMixin):
         self.dead_seen = dead
 
     # (each loop, in this order)
-    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_ammo', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool', 'poll_then', 'poll_leech_menu', 'poll_options']
+    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool', 'poll_then', 'poll_leech_menu', 'poll_options']
 
     def run(self):
         self.say("Resident Access 0, version %s. Waiting for the game." % VERSION)
