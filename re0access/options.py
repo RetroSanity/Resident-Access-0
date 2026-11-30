@@ -134,6 +134,11 @@ class OptionsMixin:
             return batch
         binds = sum(1 for _c, _h, r in batch if r.startswith("<BIND ") or r.startswith("<CNTR><BTN "))
         descs = [T.clean(r) for _c, _h, r in batch]
+        types = [d for d in descs if re.match(r"^(Type [A-E]|Custom)$", d)]
+        if types:
+            # (the controls screen's button layout, laid out with its guide: named after it)
+            self.opt_key_type = types[-1]
+            logging.info("controls layout: %s", types)
         known = [d for d in descs if d in TOP_NAMES or d in DISPLAY_VALUES or d in MONITOR_TABS or d in VIDEO_ROWS
                  or d in QUIET_DESCS]
         if binds or known:
@@ -329,6 +334,9 @@ class OptionsMixin:
             return _pick(ON_OFF, v) if row == 1 else _pick(LANGUAGES, v)
         if vt == VT_OPT_KEYS:
             v = st[2 + row] if 0 <= row < 3 else None
+            if row == 0 and v is not None and v > 1:
+                # (more than Alternate and Original: a button layout, named from the guide)
+                return getattr(self, "opt_key_type", None) or "layout %d" % v
             return _pick(KEY_VALUES[row], v) if v is not None and 0 <= row < 3 else ""
         return ""
 

@@ -973,12 +973,27 @@ class App(RoomList, ModMenu, OptionsMixin):
         return " ".join(out)
 
     def poll_death(self):
-        """Say when a character dies (the game over screen is a picture)."""
+        """Say when a character dies (the game over screen is a picture), and when either one's
+        condition changes (Fine, Caution, Danger) - hit, or healed."""
         dead = set()
+        conds = getattr(self, "cond_seen", None)
+        if conds is None:
+            conds = self.cond_seen = {}
+        now_conds = {}
         for name, obj in self.game.characters():
             h = self.game.health(obj)
-            if h and h[0] == 0:
+            if not h:
+                continue
+            if h[0] == 0:
                 dead.add(name)
+                continue
+            ratio = h[0] / float(h[1]) if h[1] else 0.0
+            word = "Fine" if ratio > 0.66 else "Caution" if ratio > 0.33 else "Danger"
+            now_conds[name] = word
+            was = conds.get(name)
+            if was and was != word:
+                self.say("%s: %s, %d percent." % (name, word, round(ratio * 100)), interrupt=True)
+        self.cond_seen = now_conds
         for name in dead - getattr(self, "dead_seen", set()):
             self.say("%s has died." % name, interrupt=True)
         self.dead_seen = dead

@@ -1481,6 +1481,16 @@ class RoomList(PushMixin, PoolMixin):
         if way is None and mate:
             # (no way round your partner: the way through where they stand - they may move)
             way = self.mesh.route((p[0] * MM, y, p[2] * MM), (goal[0], gyy, goal[1]), extra=extra, ledges=ledges)
+        learnt = tuple(getattr(self, "walk_blocks", {}).get(self.scene, ()))
+        if way is None and learnt:
+            # (no way round what was walked into here before - an enemy, a body, your partner,
+            # since gone: the way through, forgetting it)
+            rest = tuple(e for e in extra if e not in learnt)
+            way = self.mesh.route((p[0] * MM, y, p[2] * MM), (goal[0], gyy, goal[1]), extra=rest, ledges=ledges)
+            if way is not None:
+                logging.info("walk: forgot %d things walked into here before", len(learnt))
+                self.walk_blocks[self.scene] = []
+                extra = rest
         self.plan_floor_ok = self.route_floors_ok(ledges)
         if way is None and gy is not None and abs(gy * MM - gyy) > 300:
             # (the ground right under it is lower, as water under a ladder's foot: the floor
