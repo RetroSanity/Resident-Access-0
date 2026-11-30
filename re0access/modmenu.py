@@ -107,6 +107,8 @@ class ModMenu:
                 self.opt_inject = None
             self.link.push()
         pm = self.game.pause_menu()
+        if self.poll_tip_screen(pressed, pm, now):
+            return
         if pm is not None and pm[0] == 4:
             self.poll_quit_question(now)
         else:
@@ -176,6 +178,102 @@ class ModMenu:
                 self.say("Back. Return to the game." if pm[1] == 0 else "Quit Game.", interrupt=True)
         elif mode == "menu":
             self.menu_keys(pressed)
+
+    # A tip read on a screen that waits for A: the mod opens the Start menu (the game stops while
+    # it is up), reads the tip, and holds every button back but A (and X, to hear it again); A
+    # closes it and the game goes on. Given for an item picked up just before a boss.
+    TIP_ITEMS = {
+        "Ice Pick": ("Tip for the next fight. When you go back into the Bar Lounge, the Stinger, a giant "
+                     "scorpion, attacks. Equip your strongest weapon first, and heal if you need to. "
+                     "Shoot its head, but not while its claws cover its face: those shots bounce off. "
+                     "Step back after each shot or two, and keep away from its claws and tail. "
+                     "Billy can take more hits than Rebecca. A deep thud from its side gets faster as "
+                     "it comes closer, and the aim beep means a shot will hit."),
+    }
+
+    def tip_item_taken(self):
+        """The tip of a tip item just picked up (in its hands now, not a moment ago in the same
+        room), or None. A game loaded, or a room changed, starts afresh."""
+        names = self.item_names() or []
+        if not names or self.game.controlled() is None:
+            self.tip_held = None
+            return None
+        held = set()
+        for who in ("Rebecca", "Billy"):
+            for item, _n in self.game.inventory(who):
+                if 0 < item < len(names) and names[item] in self.TIP_ITEMS:
+                    held.add(names[item])
+        was = getattr(self, "tip_held", None)
+        self.tip_held = (self.scene, held)
+        if not was or was[0] != self.scene:
+            return None
+        new = held - was[1]
+        return self.TIP_ITEMS[sorted(new)[0]] if new else None
+
+    def poll_tip_screen(self, pressed, pm, now):
+        """True while the tip screen has the controller."""
+        state = getattr(self, "tip_state", None)
+        if state is None:
+            tip = self.tip_item_taken()
+            if not tip:
+                return False
+            logging.info("tip screen: due")
+            self.tip_text = tip
+            self.tip_state = state = "opening"
+            self.tip_since = now
+            self.tip_tries = 0
+            self.tip_next = now + 1.2       # (the item picked up settles first)
+        if state == "opening":
+            if pm is not None and pm[0] == 3:
+                self.tip_state = "shown"
+                self.tip_since = now
+                self.tip_said = False
+                self.set_block(NAV | L.X | L.Y)
+                return True
+            if now - self.tip_since > 20.0 or self.game.title() is not None:
+                # (the Start menu would not open: the tip is said anyway)
+                logging.info("tip screen: the Start menu did not open (%s)", pm)
+                self.say(self.tip_text, interrupt=True)
+                self.tip_state = None
+                return False
+            # Start is pressed for you; again only if the menu is known to be shut (pressed twice
+            # it would open and shut)
+            if now >= self.tip_next and not self.opt_inject and self.tip_tries < 4 and \
+                    (self.tip_tries == 0 or pm is not None):
+                self.tip_tries += 1
+                self.tip_next = now + 2.0
+                self.opt_inject = (L.START, now + 0.12)
+            return False
+        if pm is None or pm[0] != 3:
+            # (the menu went away: let go)
+            if state == "closing":
+                logging.info("tip screen: closed")
+            self.tip_state = None
+            self.set_block(0)
+            return False
+        if state == "closing":
+            # (A on Back, the menu's first row, goes back to the game)
+            self.set_block(NAV | L.X | L.Y)
+            if not self.opt_inject and now >= self.tip_next:
+                self.tip_next = now + 0.4
+                self.opt_inject = ((L.A if pm[1] == 0 else L.UP), now + 0.12)
+            if now - self.tip_since > 5.0:
+                self.tip_state = None       # (left for you to close)
+                self.set_block(0)
+            return True
+        self.set_block(NAV | L.X | L.Y)
+        if not self.tip_said and now - self.tip_since > 0.4:
+            self.tip_said = True       # (after the menu's own first line, which it cuts off)
+            self.say(self.tip_text + " Press A to continue, or X to hear this again.", interrupt=True)
+        elif self.tip_said and pressed & L.X:
+            self.say(self.tip_text + " Press A to continue.", interrupt=True)
+        elif self.tip_said and pressed & L.A:
+            self.tip_state = "closing"
+            self.tip_since = now
+            self.tip_next = now + 0.15      # (your A let go first)
+            self.opt_mode = None
+            self.say("Continue.", interrupt=True)
+        return True
 
     def menu_keys(self, pressed):
         """In Mod settings: up and down choose, left and right change, B (or Back) goes back to

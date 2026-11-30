@@ -101,11 +101,7 @@ UP_LADDER = {"pl03": [("Red tank", "pl02", "Red tank", "Ladder up to Generator R
 
 # Bosses: a thud from their side while they live, faster as they near you; a tip as they are met
 BOSS_KINDS = {0x31, 0x3A, 0x3C, 0x37, 0x38, 0x45, 0x46, 0x47}
-BOSS_TIPS = {
-    0x31: ("Stinger. Shoot its head, but not while its claws cover its face: those shots bounce off. "
-           "Step back after each shot or two. Billy can take more hits than Rebecca. "
-           "A deep thud from its side gets faster as it comes closer."),
-}
+BOSS_TIPS = {}      # (said as a boss is first met; the Stinger's is given on the Ice Pick: modmenu)
 
 
 class RoomList(PushMixin, PoolMixin):
