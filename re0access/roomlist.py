@@ -11,6 +11,7 @@ import logging
 import copy
 import math
 import os
+import struct
 import threading
 import time
 
@@ -96,6 +97,15 @@ LOW_HEAD_ROOMS = {"dm09": "sloped", "dm0a": "any", "sh09": "any"}
 # ladder, climbs it (A) and walks on to the thing once up (room, name there, ladder, words)
 UP_LADDER = {"pl03": [("Red tank", "pl02", "Red tank", "Ladder up to Generator Room 2F",
                        "up the ladder in Generator Room 2F")]}
+
+
+# Bosses: a thud from their side while they live, faster as they near you; a tip as they are met
+BOSS_KINDS = {0x31, 0x3A, 0x3C, 0x37, 0x38, 0x45, 0x46, 0x47}
+BOSS_TIPS = {
+    0x31: ("Stinger. Shoot its head, but not while its claws cover its face: those shots bounce off. "
+           "Step back after each shot or two. Billy can take more hits than Rebecca. "
+           "A deep thud from its side gets faster as it comes closer."),
+}
 
 
 class RoomList(PushMixin, PoolMixin):
@@ -599,13 +609,91 @@ class RoomList(PushMixin, PoolMixin):
             self.say("%d percent" % min(hits), interrupt=True)
         self.enemy_hp = now_hp
         self._hp_scene = self.scene
+        boss = next(((o, k, pos, hp) for o, k, pos, hp in es if hp > 0 and k in BOSS_KINDS), None)
+        self.boss_record(boss, now)
+        if boss and boss[0] not in self.__dict__.setdefault("_boss_told", set()):
+            self._boss_told.add(boss[0])
+            tip = BOSS_TIPS.get(boss[1])
+            if tip:
+                self.say(tip)
         beeps = getattr(self, "beeps", None)
         if not beeps:
             return
         if getattr(self, "sounds_on", True) and self.shot_would_hit(es):
             beeps.threat(0.0, 1.0, 0.0, True, True)
+        elif getattr(self, "sounds_on", True) and boss and self.boss_thud(boss):
+            pass
         else:
             beeps.calm()
+
+    def boss_thud(self, boss):
+        """A boss in the room: a thud from its side, faster as it gets nearer (Mod settings has its
+        volume)."""
+        obj = self.me()
+        p = self.game.local_pos(obj) if obj else None
+        h = self.game.heading(obj) if obj else None
+        if not p or h is None:
+            return False
+        pos = boss[2]
+        d = angle_diff(math.atan2(pos[0] - p[0], pos[2] - p[2]), h)
+        dist = math.hypot(pos[0] - p[0], pos[2] - p[2]) * MM / 1000.0
+        self.beeps.boss(dist, math.cos(d), -math.sin(d))
+        return True
+
+    def boss_record(self, boss, now):
+        """While a boss is alive in the room: a copy of its memory ten times a second, with your
+        health, your partner's, the ammo in your gun and whether you are aiming, in the enemydump
+        folder - to find what it is doing (claws over its face, about to strike) and say it."""
+        if not boss:
+            f = getattr(self, "_boss_file", None)
+            if f:
+                try:
+                    f.close()
+                except Exception:
+                    pass
+                self._boss_file = None
+                logging.info("boss recording stopped")
+            return
+        if now - getattr(self, "_boss_rec_t", 0.0) < 0.1:
+            return
+        self._boss_rec_t = now
+        f = getattr(self, "_boss_file", None)
+        if f is None:
+            if getattr(self, "_boss_bytes", 0) > 60 * 1024 * 1024:
+                return              # (enough for one run)
+            try:
+                folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "enemydump")
+                os.makedirs(folder, exist_ok=True)
+                name = os.path.join(folder, "bossrec_%s_%x_%d.bin" % (self.scene, boss[1], int(time.time())))
+                f = self._boss_file = open(name, "ab")
+                logging.info("boss recording: %s", name)
+            except Exception:
+                logging.exception("boss recording")
+                self._boss_file = False
+                return
+        if not f:
+            return
+        try:
+            data = self.game.mem.read(boss[0], 0x1200)
+            mine = self.me()
+            hp_me = (self.game.health(mine) or (0, 0))[0] if mine else 0
+            mate = [o for n, o in self.game.characters() if o != mine]
+            hp_mate = (self.game.health(mate[0]) or (0, 0))[0] if mate else 0
+            who = self.game.controlled()
+            ammo = -1
+            if who:
+                slot = self.game.equipped(who[0])
+                inv = self.game.inventory(who[0])
+                if slot is not None and 0 <= slot < len(inv):
+                    ammo = inv[slot][1]
+            p = self.game.local_pos(mine) if mine else None
+            px, pz = (p[0], p[2]) if p else (0.0, 0.0)
+            head = struct.pack("<dIiiiiiff", time.time(), boss[0], boss[3], hp_me, hp_mate, ammo,
+                               1 if self.aiming() else 0, px, pz)
+            f.write(head + data)
+            self._boss_bytes = getattr(self, "_boss_bytes", 0) + len(head) + len(data)
+        except Exception:
+            pass
 
     def dump_enemy(self, obj, when):
         """A copy of an enemy's memory the first time it is seen in a room and the first time it is

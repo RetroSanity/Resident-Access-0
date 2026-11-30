@@ -114,7 +114,8 @@ def _pulse(pan, length=0.16, volume=1.3):
 
 
 # The mod's sounds that have a volume setting: name -> what it is called.
-SOUNDS = [("guide", "Guide beep"), ("walk", "Auto walk beep"), ("arrive", "Arrival chime"), ("aim", "Aim beep")]
+SOUNDS = [("guide", "Guide beep"), ("walk", "Auto walk beep"), ("arrive", "Arrival chime"), ("aim", "Aim beep"),
+          ("boss", "Boss closeness thud")]
 
 
 class Beacon:
@@ -180,6 +181,17 @@ class Beacon:
             self._threat = self._threat_cache[key]
             self._threat_interval = max(0.16, min(1.5, 0.1 + distance * 0.16))
 
+    def boss(self, distance, ahead, right):
+        """A deep thud from the side a boss is on, faster the nearer it is (distance in metres):
+        about four a second within a metre and a half, one a second at six metres."""
+        pan = int(round(max(-1.0, min(1.0, right)) * 4))
+        key = ("boss", pan, int(round((ahead + 1) * 1.5)))
+        if key not in self._threat_cache:
+            self._threat_cache[key] = _pulse(pan / 4 * 0.85, volume=1.1 * self.volumes.get("boss", 1.0))
+        with self._lock:
+            self._threat = self._threat_cache[key] if self.volumes.get("boss", 1.0) > 0 else None
+            self._threat_interval = max(0.22, min(1.6, 0.05 + distance * 0.16))
+
     def calm(self):
         with self._lock:
             self._threat = None
@@ -201,6 +213,8 @@ class Beacon:
                 self._cache = {}
             elif name == "aim":
                 self._threat_cache = {k: v for k, v in self._threat_cache.items() if k[0] != "hit"}
+            elif name == "boss":
+                self._threat_cache = {k: v for k, v in self._threat_cache.items() if k[0] != "boss"}
             elif name == "arrive":
                 self._chime = None
 
@@ -210,6 +224,8 @@ class Beacon:
             parts = [self.sound_for(1.0, 0.0)] * 2
         elif name == "aim":
             parts = [_aim_beep(0.0, volume=self.volumes["aim"])] * 2
+        elif name == "boss":
+            parts = [_pulse(0.0, volume=1.1 * self.volumes["boss"])] * 3
         else:
             v = 0.35 * self.volumes["arrive"]
             parts = [_tone(1175, 0, 0.07, v), _tone(1568, 0, 0.1, v)]
