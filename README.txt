@@ -4,7 +4,7 @@ played blind with an Xbox controller. It speaks through your screen reader
 (NVDA, JAWS, ZoomText, System Access and others), or Windows' own voice if no
 screen reader is running.
 
-This is an early build (0.43). It is built from Resident Access HD
+This is an early build (0.45). It is built from Resident Access HD
 (the mod for Resident Evil HD Remaster), and more is coming.
 
 Installing
@@ -59,9 +59,20 @@ What it reads by itself
   ("Player's Manual 1, 1 of 3"), and the whole file is read when you open
   it. A file you pick up is read page by page as you turn the pages.
 - The typewriter: its question, then each save slot as you move to it.
+  Picking a used slot reads "Overwrite saved data?" and Yes or No as you
+  move up and down.
 - Load Game: Continue, Restart and Back after you pick a slot.
-- The train brakes' number pads: the number to make, the total so far, and
-  the number the cursor is on as you move (it wraps round), on both pads.
+- The train brakes' number pads: as a pad opens, the number to press first
+  and the rest of the answer ("Press 9 first, then 8, nine times"); after
+  each number, the next one to press and the total so far; and the number
+  the cursor is really on as you move. If the numbers left can't make the
+  total, it says so and how to start again.
+- Boss fights: the Stinger (the giant scorpion on the train). When you pick
+  up the Ice Pick, the game stops on the Start menu and a tip for the fight
+  is read; press X to hear it again, A to go on. In the fight a deep thud
+  from the boss's side gets faster as it comes closer (its volume is in Mod
+  settings), and "Strike coming!" is said as it rears up, a couple of
+  seconds before it strikes.
 - Examining an item (turning it round on the item screen): which side faces
   you as you turn it ("Front cover", "Spine", "Page edges, at an angle" for
   a book; front, back, left side, right side, top and bottom for others).
@@ -224,8 +235,8 @@ In play, press Start for the game's menu: Back, Quit Game, then "Mod
 settings" (the rows go round, so one step up from Back gets there too). The
 "Quit the game?" question under Quit Game is read, with Yes or No as you move. Press A to open it. Up and down choose, left
 and right change, B goes back.
-- 3D beacon, Auto walk beep, Arrival chime and Aim beep volumes: 0 to 200
-  percent.
+- 3D beacon, Auto walk beep, Arrival chime, Aim beep and Boss closeness thud
+  volumes: 0 to 200 percent.
 - Mod sounds: on or off. Off silences every sound the mod makes; speech
   carries on.
 
