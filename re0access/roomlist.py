@@ -538,7 +538,7 @@ class RoomList(PushMixin, PoolMixin):
             # were, the rest are not really there)
             groups = {}
             for k, item, amount, put, pos in recs:
-                if amount and pos != (0.0, 0.0, 0.0):
+                if (amount or item in GUN_ITEMS) and pos != (0.0, 0.0, 0.0):
                     key = (self.scene, item, round(pos[0] / 25.0), round(pos[2] / 25.0))
                     groups[key] = groups.get(key, 0) + 1
             # (a key item has one record for it as a key item and another for it as an item: a
@@ -555,7 +555,8 @@ class RoomList(PushMixin, PoolMixin):
                 if n > 1:
                     twins[key] = max(n, twins.get(key, 0))
             for k, item, amount, put, pos in recs:
-                if amount == 0 or pos == (0.0, 0.0, 0.0) or pos[1] < -10000.0:
+                # (a gun with no rounds in it is still there: dropped empty, the Hunting Gun)
+                if (amount == 0 and item not in GUN_ITEMS) or pos == (0.0, 0.0, 0.0) or pos[1] < -10000.0:
                     continue        # (put away far below the floor: the Turntable Yard's spare Dial)
                 key = (self.scene, item, round(pos[0] / 25.0), round(pos[2] / 25.0))
                 if key in twins and groups.get(key, 0) < twins[key]:
@@ -806,8 +807,9 @@ class RoomList(PushMixin, PoolMixin):
             p, h = self.where_me()
         name = t.name
         amount = getattr(t, "amount", 0) if t.kind == "item" else 0
-        if amount and getattr(t, "item", None) in GUN_ITEMS:
-            name = "%s, %d %s" % (name, amount, "round" if amount == 1 else "rounds")
+        if t.kind == "item" and getattr(t, "item", None) in GUN_ITEMS and 0 <= amount < 0xFFFF:
+            name = "%s, %s" % (name, "empty" if amount == 0 else
+                               "%d %s" % (amount, "round" if amount == 1 else "rounds"))
         elif amount < 0 or amount == 0xFFFF:
             name = "%s, unlimited" % name
         elif amount > 1:

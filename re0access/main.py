@@ -192,6 +192,21 @@ class App(RoomList, ModMenu, OptionsMixin):
             self.load_choice_was = None
         elif getattr(self, "load_choices", None) and any(self.SLOT_LABEL.match(w) for w in words):
             self.load_choices = None
+        ow = next((i for i, w in enumerate(words) if w.startswith("Overwrite saved data")), None)
+        if ow is not None:
+            # (a used slot picked to save in: the question and its Yes and No were taken for the
+            # slot list's words and never said)
+            for _c, _h, raw in batch:
+                self.text_seen[raw] = now
+            rest = [w for w in words[ow + 1:] if w in ("Yes", "No")]
+            self.ow_choices = rest if len(rest) == 2 else ["Yes", "No"]
+            self.ow_at = now
+            cur = self.game.save_choice()
+            logging.info("overwrite question: cursor %s, laid out %s", cur, words)
+            self.ow_was = cur
+            self.say_menu("Overwrite saved data? " +
+                          (self.ow_choices[cur] if cur in (0, 1) else "Yes or No"))
+            return
         if self.slot_list_up(batch):
             self.read_slots(batch, now)
             return
@@ -569,6 +584,20 @@ class App(RoomList, ModMenu, OptionsMixin):
         self.slot_said = key
         self.save_watch_until = now + 120.0
         self.say("Slot %d: %s" % (n, ", ".join(slots[n]) or "No Data"), interrupt=True)
+
+    def poll_overwrite(self):
+        """Yes / No under "Overwrite saved data?": say the one the cursor moves to."""
+        if time.monotonic() - getattr(self, "ow_at", -99.0) > 60.0:
+            return
+        cur = self.game.save_choice()
+        if cur is None:
+            self.ow_at = -99.0          # (the save list is gone)
+            return
+        if cur != getattr(self, "ow_was", None):
+            logging.info("overwrite cursor %s", cur)
+            self.ow_was = cur
+            if cur in (0, 1):
+                self.say_menu(self.ow_choices[cur])
 
     def poll_load_choice(self):
         """Continue / Restart / Back after picking a slot to load: say the one the cursor is on."""
@@ -999,7 +1028,7 @@ class App(RoomList, ModMenu, OptionsMixin):
         self.dead_seen = dead
 
     # (each loop, in this order)
-    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool', 'poll_then', 'poll_leech_menu', 'poll_options']
+    POLLS = ['poll_pad_fix', 'poll_room', 'poll_title', 'poll_text', 'poll_death', 'poll_controller', 'poll_offset', 'poll_walk', 'poll_ledge', 'poll_push', 'poll_taken', 'poll_partner', 'poll_modmenu', 'poll_enemies', 'poll_item_screen', 'poll_examine', 'poll_equip', 'poll_files', 'poll_choice', 'poll_clock', 'poll_hold', 'poll_save', 'poll_overwrite', 'poll_load_choice', 'poll_brake', 'poll_dial', 'poll_door_dial', 'poll_floor', 'poll_dam', 'poll_pool', 'poll_then', 'poll_leech_menu', 'poll_options']
 
     def run(self):
         self.say("Resident Access 0, version %s. Waiting for the game." % VERSION)

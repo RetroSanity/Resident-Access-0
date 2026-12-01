@@ -104,6 +104,10 @@ EXTRA_ZONES = {
     # the church door opens for Billy - found by the player; the Shotgun Ammo lies on it too)
     ("ch00", 5): ("check", "Pressure pad, unlocks the Church door"),
 }
+# Doors whose script goes through by a way the reader does not follow: (room, zone) -> (stage,
+# room) they lead to. The Engine Carriage's way into the Engine Cab, at its front (players could
+# not find it: "You haven't finished searching the driver's compartment" at the other door).
+DOOR_TARGETS = {("tr01", 0): (0, 0)}
 HOOKSHOT_KIND = 0x1E       # an entry for using the Hookshot in a zone (it takes you up to another room)
 # (room, zone) -> what it is, where its words do not say (the library's: "the camera moves to a
 # large hole in the ceiling" as you walk under it)
@@ -322,7 +326,8 @@ class RoomData:
                 lo, hi = _box(zones[index])
                 centre = ((lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2)
                 if kind in DOOR_KINDS:
-                    to = script.doors(off)
+                    to = script.doors(off) or ([DOOR_TARGETS[(self.base_code, index)]]
+                                               if (self.base_code, index) in DOOR_TARGETS else [])
                     msgs = [names.clean(texts[m]) for m in script.messages(body) if m < len(texts)]
                     low = " ".join(msgs).lower()
                     if to:
