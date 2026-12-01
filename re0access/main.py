@@ -657,9 +657,12 @@ class App(RoomList, ModMenu, OptionsMixin):
                 st["count"], st["sum"], st["key"] = keys
                 st["total"] = total
                 st["real"] = keys
-            self.say("Number pad. Put in 10 numbers that add up to %d. %s On %d. Up, down, left and "
-                     "right move; A puts the number in." % (target, self.brake_words(st), st["key"]),
-                     interrupt=True)
+            first = self.brake_first(target - st["sum"], 10 - st["count"])
+            if first and st["count"] == 0:
+                words = "Number pad. %s Target %d, in 10 numbers." % (first, target)
+            else:
+                words = "Number pad. Target %d. %s" % (target, self.brake_words(st))
+            self.say(words + " On %d. The D-pad moves, A puts the number in." % st["key"], interrupt=True)
             return
         if keys:
             # (the pad's own record: the key the cursor is really on, and what has been put in)
@@ -671,6 +674,8 @@ class App(RoomList, ModMenu, OptionsMixin):
             st["pending"] = []
             if paused or was == keys:
                 return
+            if sm == 0 and n > 0:
+                return          # (being cleared: the count follows the total back to 0)
             if was is None or (n, sm) != was[:2]:
                 put = sm - st["sum"] if n == st["count"] + 1 else None
                 st["count"], st["sum"], st["key"] = n, sm, key
@@ -869,36 +874,48 @@ class App(RoomList, ModMenu, OptionsMixin):
             self.say("Dial on %d. Left and right turn it, A puts the number in." % n, interrupt=False)
 
     def brake_words(self, st, key=None):
+        """After a number goes in: the next one to press first, then the total."""
         total, target, n = st["sum"], st["target"], st["count"]
-        if key is not None:
-            words = "%d put in. Total %d, %d number%s." % (key, total, n, "" if n == 1 else "s")
+        words = "%d put in. " % key if key is not None else ""
+        need, left = target - total, 10 - n
+        seq = self.brake_seq(need, left)
+        if seq:
+            words += "Next: %d. " % seq[0][0]
+            if seq[0][1] == 1 and len(seq) > 1:
+                words += "Then %d for the rest. " % seq[1][0]
+        words += "Total %d, %d number%s" % (total, n, "" if n == 1 else "s")
+        if need > 0:
+            words += ", %d to go." % need
+        elif need < 0:
+            words += ", over by %d." % -need
         else:
-            words = "Total %d, %d number%s." % (total, n, "" if n == 1 else "s")
-        left = target - total
-        if left > 0:
-            words += " %d to go." % left
-        elif left < 0:
-            words += " Over by %d." % -left
-        elif n >= 10:
-            words += " Done."
-        return words + self.brake_plan(target - total, 10 - n)
+            words += ". Done." if n >= 10 else "."
+        if left > 0 and not seq:
+            words += (" %d can't be made with %d number%s left. Put in the rest with any numbers, or "
+                      "leave the pad with B and use it again, to start over." % (need, left, "" if left == 1 else "s"))
+        return words
 
     NUM_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
-    def brake_plan(self, need, left):
-        """The numbers still to put in, all as alike as can be (fewest moves of the cursor)."""
-        if left <= 0:
-            return ""
-        if not left <= need <= 9 * left:
-            return (" %d can't be made with %d number%s left. Put in the rest with any numbers, or "
-                    "leave the pad with B and use it again, to start over." % (need, left, "" if left == 1 else "s"))
+    def brake_seq(self, need, left):
+        """The numbers still to put in, all as alike as can be (fewest moves of the cursor), the
+        higher ones first: [(number, times)], or None when need can't be made."""
+        if left <= 0 or not left <= need <= 9 * left:
+            return None
         base, extra = divmod(need, left)
-        parts = []
-        if extra:
-            parts.append("%s %d%s" % (self.NUM_WORDS[extra], base + 1, "s" if extra > 1 else ""))
-        if left - extra:
-            parts.append("%s %d%s" % (self.NUM_WORDS[left - extra], base, "s" if left - extra > 1 else ""))
-        return " Put in %s. Next: %d." % (" and ".join(parts), base + 1 if extra else base)
+        return [(d, k) for d, k in ((base + 1, extra), (base, left - extra)) if k]
+
+    def brake_first(self, need, left):
+        seq = self.brake_seq(need, left)
+        if not seq:
+            return ""
+        (d, k), rest = seq[0], seq[1:]
+        words = "Press %d first" % d if rest or k == 1 else "Press %d" % d
+        if k > 1:
+            words += ", %s times" % self.NUM_WORDS[k]
+        if rest:
+            words += ", then %d, %s time%s" % (rest[0][0], self.NUM_WORDS[rest[0][1]], "s" if rest[0][1] > 1 else "")
+        return words + "."
 
     # -- items --------------------------------------------------------------------------
     GUNS = {3, 4, 5, 6, 7, 8, 9, 10, 11, 17, 19, 22, 23}
