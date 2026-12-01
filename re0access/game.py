@@ -963,6 +963,24 @@ class Game:
         except NotReady:
             return None
 
+    def brake_keys(self):
+        """The brake's number pad, from the panel object it shares its kind with the Dam Area's
+        power panel: (numbers put in, their total, the key the cursor is on 1-9), or None. (Seen
+        on the rear deck's pad: +0x3A the count, +0x3C the total, +0x3E the key, starting on 5.)"""
+        try:
+            obj = self.mem.u32(DOOR_DIAL_AT[0])
+            if not obj or self.mem.u32(obj) != VT_DAM_PANEL:
+                return None
+            raw = self.mem.read(obj + 0x24, 0x1C)
+            if not any(raw):
+                return None
+            n, total, key = struct.unpack_from("<HHH", raw, 0x16)
+            if not 1 <= key <= 9 or n > 10 or total > 90:
+                return None
+            return n, total, key
+        except NotReady:
+            return None
+
     def door_dial(self):
         """(the number the combination lock's dial shows, its step) while it is up, or None."""
         try:

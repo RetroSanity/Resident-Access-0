@@ -649,11 +649,35 @@ class App(RoomList, ModMenu, OptionsMixin):
         elif lx < -20000: dirs |= L.LEFT
         if ly > 20000: dirs |= L.UP
         elif ly < -20000: dirs |= L.DOWN
+        keys = self.game.brake_keys()
         if st is None:
             st = self.brake = {"key": 5, "total": total, "count": 0, "held": dirs, "target": target,
                                "a": bool(buttons & L.A), "sum": total, "own": False, "pending": []}
-            self.say("Number pad. Put in 10 numbers that add up to %d. Total %d. On 5." % (target, total),
+            if keys:
+                st["count"], st["sum"], st["key"] = keys
+                st["total"] = total
+                st["real"] = keys
+            self.say("Number pad. Put in 10 numbers that add up to %d. %s On %d. Up, down, left and "
+                     "right move; A puts the number in." % (target, self.brake_words(st), st["key"]),
                      interrupt=True)
+            return
+        if keys:
+            # (the pad's own record: the key the cursor is really on, and what has been put in)
+            was = st.get("real")
+            st["real"] = keys
+            n, sm, key = keys
+            st["held"] = dirs
+            st["a"] = bool(buttons & L.A)
+            st["pending"] = []
+            if paused or was == keys:
+                return
+            if was is None or (n, sm) != was[:2]:
+                put = sm - st["sum"] if n == st["count"] + 1 else None
+                st["count"], st["sum"], st["key"] = n, sm, key
+                self.say(self.brake_words(st, put if put and 1 <= put <= 9 else None), interrupt=True)
+            elif key != was[2]:
+                st["key"] = key
+                self.say(str(key), interrupt=True)
             return
         pressed = dirs & ~st["held"]
         st["held"] = dirs
@@ -789,7 +813,10 @@ class App(RoomList, ModMenu, OptionsMixin):
     def poll_dam(self):
         """The Dam Area Power Supply Panel: the point the cursor is on as it moves, with the
         points it is joined to."""
+        rd = getattr(self, "room_data", None)
         got = self.game.dam_panel()
+        if rd is not None and getattr(rd, "base_code", "").startswith("tr"):
+            got = None      # (the train's brake pads are panels of the same kind: not the Dam's)
         if got is None:
             self.dam_picking = False
             self.dam_raw = None
@@ -854,7 +881,24 @@ class App(RoomList, ModMenu, OptionsMixin):
             words += " Over by %d." % -left
         elif n >= 10:
             words += " Done."
-        return words
+        return words + self.brake_plan(target - total, 10 - n)
+
+    NUM_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+    def brake_plan(self, need, left):
+        """The numbers still to put in, all as alike as can be (fewest moves of the cursor)."""
+        if left <= 0:
+            return ""
+        if not left <= need <= 9 * left:
+            return (" %d can't be made with %d number%s left. Put in the rest with any numbers, or "
+                    "leave the pad with B and use it again, to start over." % (need, left, "" if left == 1 else "s"))
+        base, extra = divmod(need, left)
+        parts = []
+        if extra:
+            parts.append("%s %d%s" % (self.NUM_WORDS[extra], base + 1, "s" if extra > 1 else ""))
+        if left - extra:
+            parts.append("%s %d%s" % (self.NUM_WORDS[left - extra], base, "s" if left - extra > 1 else ""))
+        return " Put in %s. Next: %d." % (" and ".join(parts), base + 1 if extra else base)
 
     # -- items --------------------------------------------------------------------------
     GUNS = {3, 4, 5, 6, 7, 8, 9, 10, 11, 17, 19, 22, 23}
