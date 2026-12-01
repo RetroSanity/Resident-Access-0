@@ -198,14 +198,11 @@ class App(RoomList, ModMenu, OptionsMixin):
             # slot list's words and never said)
             for _c, _h, raw in batch:
                 self.text_seen[raw] = now
-            rest = [w for w in words[ow + 1:] if w in ("Yes", "No")]
-            self.ow_choices = rest if len(rest) == 2 else ["Yes", "No"]
             self.ow_at = now
-            cur = self.game.save_choice()
-            logging.info("overwrite question: cursor %s, laid out %s", cur, words)
+            cur = self.game.overwrite_choice()
+            logging.info("overwrite question: cursor %s", cur)
             self.ow_was = cur
-            self.say_menu("Overwrite saved data? " +
-                          (self.ow_choices[cur] if cur in (0, 1) else "Yes or No"))
+            self.say_menu("Overwrite saved data? " + (cur or "Yes or No") + ". Up and down to choose.")
             return
         if self.slot_list_up(batch):
             self.read_slots(batch, now)
@@ -589,15 +586,13 @@ class App(RoomList, ModMenu, OptionsMixin):
         """Yes / No under "Overwrite saved data?": say the one the cursor moves to."""
         if time.monotonic() - getattr(self, "ow_at", -99.0) > 60.0:
             return
-        cur = self.game.save_choice()
-        if cur is None:
+        if self.game.save_row() is None:
             self.ow_at = -99.0          # (the save list is gone)
             return
-        if cur != getattr(self, "ow_was", None):
-            logging.info("overwrite cursor %s", cur)
+        cur = self.game.overwrite_choice()
+        if cur and cur != getattr(self, "ow_was", None):
             self.ow_was = cur
-            if cur in (0, 1):
-                self.say_menu(self.ow_choices[cur])
+            self.say_menu(cur)
 
     def poll_load_choice(self):
         """Continue / Restart / Back after picking a slot to load: say the one the cursor is on."""

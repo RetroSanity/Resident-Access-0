@@ -1043,6 +1043,17 @@ class Game:
             return None
         return v if 0 <= v < 4 else None
 
+    def overwrite_choice(self):
+        """The cursor under "Overwrite saved data?" on the typewriter's list: "Yes" or "No" (up
+        and down move it: the word +0x3D8 is 1 on Yes, 0 on No - seen on screen), or None."""
+        if self.save_row() is None:
+            return None
+        try:
+            v = self.mem.u32(self._save + 0x3D8)
+        except NotReady:
+            return None
+        return {1: "Yes", 0: "No"}.get(v)
+
     def inventory(self, who="Rebecca"):
         """[(item number, amount)] for the six slots (0 where empty)."""
         try:
