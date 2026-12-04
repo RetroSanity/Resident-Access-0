@@ -604,19 +604,41 @@ class PushMixin:
                 # step into it first would start a push instead)
                 prev = pp.get("first") or pz["stages"][pp.get("stage", 1) - 1]
                 t = self.push_obj_pos()
-                if t and pc.get("aligns", 0) < 6:
-                    lat = 2 if prev["axis"] == 0 else 0
-                    off = t[lat] - p[lat]
-                    if abs(off) > 6.0:
-                        fa = (0.0 if off > 0 else math.pi) if lat == 2 else (math.pi / 2 if off > 0 else -math.pi / 2)
-                        if turn(fa, 0.08):
-                            # (a tap under a quarter of a second does not get a step going: 16 cm
-                            # out of line stayed so, and A did not climb)
-                            pc["aligns"] = pc.get("aligns", 0) + 1
-                            logging.info("push climb: in line, %.0f cm off", off)
-                            pc["release"] = now + min(0.6, 0.22 + abs(off) / 100.0)
-                            self.walker.hold({"up"})
+                if t and not pc.get("lined"):
+                    # (walk at the middle of its end, steering all the way, till up against it:
+                    # taps to step sideways into line went too far each way - 16 cm out, then 30
+                    # the other side - and A only climbs square on)
+                    ax = 0 if prev["axis"] == 0 else 2
+                    lat = 2 - ax
+                    g = [t[0], t[1], t[2]]
+                    g[ax] = t[ax] - prev["sign"] * 40.0
+                    dx, dz = g[0] - p[0], g[2] - p[2]
+                    dist = math.hypot(dx, dz)
+                    if pc.get("line_since") is None:
+                        pc["line_since"] = now
+                        pc["line_pos"] = (p[0], p[2], now)
+                        logging.info("push climb: lining up, %.0f cm out of line, %.0f to go",
+                                     t[lat] - p[lat], dist)
+                    lp = pc["line_pos"]
+                    if math.hypot(p[0] - lp[0], p[2] - lp[1]) > 3.0:
+                        pc["line_pos"] = (p[0], p[2], now)
+                    stuck = now - pc["line_pos"][2] > 0.5 and now - pc["line_since"] > 0.8
+                    if dist < 8.0 or stuck or now - pc["line_since"] > 4.0:
+                        pc["lined"] = True
+                        self.walker.hold(set())
+                        logging.info("push climb: lined up at %.0f,%.0f (%.0f cm out of line)",
+                                     p[0], p[2], t[lat] - p[lat])
                         return
+                    fa = math.atan2(dx, dz)
+                    d = (fa - h + math.pi) % (2 * math.pi) - math.pi
+                    if abs(d) > 0.35:
+                        self.walker.hold({"left" if d > 0 else "right"})
+                        pc["line_pos"] = (p[0], p[2], now)      # (turning on the spot is not stuck)
+                    elif abs(d) > 0.06:
+                        self.walker.hold({"up", "left" if d > 0 else "right"})
+                    else:
+                        self.walker.hold({"up"})
+                    return
                 if not turn(prev["heading"], 0.04):
                     return
                 if not pz.get("climb_touch") or pc.get("nudged") is None:
