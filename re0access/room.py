@@ -612,8 +612,19 @@ def load_items(game_dir, scene_no, table="arrange\\loctbl0100"):
 MIXED = {}
 
 
+# The game calls every herb mix "Herbal Mix": which herbs are in it, by item number (from the
+# game's own description of each: 46 "2 green herbs", 47 "3 green herbs", ...)
+HERB_MIXES = {46: "G plus G", 47: "G plus G plus G", 48: "G plus R", 49: "G plus B",
+              50: "G plus G plus B", 51: "G plus R plus B"}
+
+
+def with_mix(name, item):
+    """'Herbal Mix' -> 'Herbal Mix, G plus R' for a herb mix; any other name as it is."""
+    return "%s, %s" % (name, HERB_MIXES[item]) if item in HERB_MIXES and name else name
+
+
 def item_name(labels, item):
     name = names.clean(labels.get("item_name_%d" % item, ""))
     if not name or name == "Invalid Message":
         return None
-    return name
+    return with_mix(name, item)

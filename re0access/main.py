@@ -18,6 +18,7 @@ from .game import Game, scene_words
 from . import text as T
 from . import game as G
 from . import gmd
+from . import room as R
 from .link import Link
 from . import link as L
 from .mem import Memory, NotReady
@@ -1019,7 +1020,7 @@ class App(RoomList, ModMenu, OptionsMixin):
             inv = self.game.inventory(shown[0])
             cur = shown[1]
             if cur < len(inv) and 0 < inv[cur][0] < len(names) and names[inv[cur][0]] == words:
-                return self.amount_words(words, inv[cur][0], inv[cur][1])
+                return self.amount_words(self.slot_label(inv, cur, words), inv[cur][0], inv[cur][1])
         order = [w for w, _ in self.game.characters()] or ["Rebecca"]
         if c and c[0] in order:
             order.remove(c[0])
@@ -1027,10 +1028,20 @@ class App(RoomList, ModMenu, OptionsMixin):
         for who in order:
             for item, amount in self.game.inventory(who):
                 if 0 < item < len(names) and names[item] == words:
+                    words = R.with_mix(words, item)
                     if item in self.GUNS:
                         return "%s, %d %s" % (words, amount, "round" if amount == 1 else "rounds")
                     return self.amount_words(words, item, amount)
         return words
+
+    def slot_label(self, inv, cur, words):
+        """The item in slot cur: numbered when there is more than one of it ("Green Herb 2", by
+        slot order), and a herb mix with its herbs ("Herbal Mix, G plus G")."""
+        item = inv[cur][0]
+        same = [i for i, (it, _n) in enumerate(inv) if it == item]
+        if len(same) > 1:
+            words = "%s %d" % (words, same.index(cur) + 1)
+        return R.with_mix(words, item)
 
     # -- controller keys ---------------------------------------------------------------------
     def health_words(self):

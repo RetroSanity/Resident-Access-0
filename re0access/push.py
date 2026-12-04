@@ -604,14 +604,17 @@ class PushMixin:
                 # step into it first would start a push instead)
                 prev = pp.get("first") or pz["stages"][pp.get("stage", 1) - 1]
                 t = self.push_obj_pos()
-                if t and pc.get("aligns", 0) < 4:
+                if t and pc.get("aligns", 0) < 6:
                     lat = 2 if prev["axis"] == 0 else 0
                     off = t[lat] - p[lat]
                     if abs(off) > 6.0:
                         fa = (0.0 if off > 0 else math.pi) if lat == 2 else (math.pi / 2 if off > 0 else -math.pi / 2)
                         if turn(fa, 0.08):
+                            # (a tap under a quarter of a second does not get a step going: 16 cm
+                            # out of line stayed so, and A did not climb)
                             pc["aligns"] = pc.get("aligns", 0) + 1
-                            pc["release"] = now + min(0.45, 0.08 + abs(off) / 120.0)
+                            logging.info("push climb: in line, %.0f cm off", off)
+                            pc["release"] = now + min(0.6, 0.22 + abs(off) / 100.0)
                             self.walker.hold({"up"})
                         return
                 if not turn(prev["heading"], 0.04):
