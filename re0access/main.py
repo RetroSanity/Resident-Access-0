@@ -390,7 +390,18 @@ class App(RoomList, ModMenu, OptionsMixin):
         self.clock_said = hands
         h, m = hands
         words = "%d:%02d" % (h or 12, m * 5)
-        self.say(("The clock shows %s." % words) if first else words, interrupt=not first)
+        if first:
+            # (the buttons are pictures and said only as the cursor moves: name them once, and the
+            # one the cursor is on, so the screen is not silent)
+            names = getattr(self, "choice_words", None) or []
+            cur = self.game.message_choice()
+            words = "The clock shows %s." % words
+            if names:
+                words += " Buttons: %s." % ", ".join(names)
+                if cur is not None and cur < len(names):
+                    words += " On %s." % names[cur]
+                words += " Left and right move, A on Left or Right turns the hand."
+        self.say(words, interrupt=not first)
 
     def start_holding(self):
         """Yes to pulling a lever: the character holds it until they move away."""
