@@ -65,7 +65,9 @@ class App(RoomList, ModMenu, OptionsMixin):
          "Picture: the conference room's seats seen from above, the front of the room, with the "
          "lectern and screen, at the top. Four rows of four seats, two each side of the middle "
          "aisle, each with a number or letter on it. Front row, left to right: 0, 1, 2, 3. "
-         "Second row: 4, 5, 6, 7. Third row: 8, 9, A, B. Back row: C, D, E, F."),
+         "Second row: 4, 5, 6, 7. Third row: 8, 9, A, B. Back row: C, D, E, F. No seats are marked "
+         "out: the code comes later, from the MO Disk in the lectern in the conference room, as two "
+         "of these numbers or letters, the two seats to press the buttons at."),
     ]
 
     @staticmethod
@@ -832,8 +834,9 @@ class App(RoomList, ModMenu, OptionsMixin):
         points it is joined to."""
         rd = getattr(self, "room_data", None)
         got = self.game.dam_panel()
-        if rd is not None and getattr(rd, "base_code", "").startswith("tr"):
-            got = None      # (the train's brake pads are panels of the same kind: not the Dam's)
+        if rd is not None and not getattr(rd, "base_code", "pl").startswith("pl"):
+            got = None      # (only the Treatment Plant's: the train's brake pads, the Projection Room
+                            # and others hold panels of the same kind)
         if got is None:
             self.dam_picking = False
             self.dam_raw = None
