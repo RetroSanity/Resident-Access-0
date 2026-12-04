@@ -521,16 +521,22 @@ class RoomData:
         # Places the game has no zone of their own for (all in one big zone, the script working out
         # which from where you stand): the lecture room's sixteen seats with switches on their
         # desks, numbered 0 to F as on the Microfilm Image (front row, nearest the screen: 0 1 2 3)
+        # (a seat's switch is pressed from a strip of floor about 20 cm deep right at the desk in
+        # front of it, facing the screen - the passcode's versions of the room have a zone there
+        # for each of its two seats: seat 0 at x 449-496, z 469-490; seat A at 932-978, 772-795;
+        # seat 2 at 932-978, 469-490; seat D at 616-666, 916-940. Half a metre back from it, A does
+        # nothing.)
         if self.base_code == "sh0b":
             rows = ("front row", "second row", "third row", "back row")
             cols = ("far left", "left of the aisle", "right of the aisle", "far right")
-            for r, z in enumerate((530.0, 680.0, 830.0, 980.0)):
-                for c, x in enumerate((490.0, 630.0, 970.0, 1110.0)):
+            for r, z0 in enumerate((469.0, 621.0, 772.0, 916.0)):
+                for c, x in enumerate((472.0, 641.0, 955.0, 1124.0)):
                     n = "0123456789ABCDEF"[r * 4 + c]
+                    z = z0 + 7.0            # (towards the desk: the walk stops a little short)
                     self.things.append(Thing("check", "Seat %s, %s, %s" % (n, rows[r], cols[c]), (x, -100.0, z),
-                                             ((x - 12, -110.0, z - 12), (x + 12, -90.0, z + 12)),
+                                             ((x - 18, -110.0, z0), (x + 18, -90.0, z0 + 20)),
                                              stand=True, face=math.pi, puzzle=True, seat=n,
-                                             outline=[(x - 12, z - 12), (x + 12, z - 12), (x + 12, z + 12), (x - 12, z + 12)]))
+                                             outline=[(x - 18, z0), (x + 18, z0), (x + 18, z0 + 20), (x - 18, z0 + 20)]))
         # A lift you stand a character on (the Main Library's): a zone with only an enter and a
         # leave event (kinds 4 and 5, no door), in a room whose words talk of a lift
         if script:
