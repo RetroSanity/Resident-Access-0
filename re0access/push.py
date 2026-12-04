@@ -289,9 +289,12 @@ class PushMixin:
             return (x - s["sign"] * pz.get("reach", 85.0), z), s["heading"], False
         # (behind it along z: from the corner it blocks, climbed over to while it is still in the way)
         behind = z - s["sign"] * 80.0
+        prev = pz["stages"][i - 1] if i else None
         on_far_side = p is not None and (p[2] - z) * s["sign"] < -40.0
+        if p is not None and prev is not None and prev["axis"] == 0 and (p[2] - z) * s["sign"] < 20.0 \
+                and (p[0] - x) * prev["sign"] > 40.0:
+            on_far_side = True      # (in the corner past its end already, beside it: not over it again)
         if abs(z - pz["start"][1]) < 25.0 and not on_far_side:
-            prev = pz["stages"][i - 1] if i else None
             if prev is not None and prev["axis"] == 0:
                 return (x - prev["sign"] * 85.0, z), prev["heading"], True
         return (x - 20.0, behind), s["heading"], False
@@ -670,9 +673,18 @@ class PushMixin:
                 pc["step"] = 3
                 pc["next"] = now + 0.3
             return
+        # (down in the corner: on to the spot behind it, in line with it, facing the way to push -
+        # where the climb lands is not always square behind it)
+        self.push_climb = None
+        self.walker.hold(set())
+        t = pp.get("t")
+        logging.info("push climb: down at %.0f,%.0f heading %.2f", p[0], p[2], h)
+        if t is not None:
+            self.say("In the corner.", interrupt=True)
+            self.start_push_walk(t, guide=pp.get("guide", False))
+            return
+        self.push_plan = None
         if turn(stage["heading"]):
-            self.push_climb = None
-            self.push_plan = None
             self.say("In the corner. " + pz["push_words"] % stage["way"], interrupt=True)
 
     # -- words as it moves ----------------------------------------------------------------------
