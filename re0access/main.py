@@ -71,6 +71,15 @@ class App(RoomList, ModMenu, OptionsMixin):
     ]
 
     @staticmethod
+    def seat_where(n):
+        """'A' -> 'seat A, third row, right of the aisle' (the lecture room's seats, 0 at the front
+        left as you face the screen)."""
+        i = "0123456789ABCDEF".index(n)
+        rows = ("front row", "second row", "third row", "back row")
+        cols = ("far left", "left of the aisle", "right of the aisle", "far right")
+        return "seat %s, %s, %s" % (n, rows[i // 4], cols[i % 4])
+
+    @staticmethod
     def save_info(text):
         """A save's line as words: "Billy, /13/Storage" - how many times saved, then where - is
         "Billy, Storage, saved 13 times"; a clear save's "/00/Clear" is "Clear data"."""
@@ -85,6 +94,13 @@ class App(RoomList, ModMenu, OptionsMixin):
     def say(self, text, interrupt=False):
         if not text:
             return
+        m = re.search(r'Passcode: "([0-9A-F])([0-9A-F])"', text)
+        if m and "Seats:" not in text:
+            # (the lecture room's lectern: the code is two seats, numbered as on the Microfilm Image)
+            self.seat_code = m.group(1) + m.group(2)
+            text += " Seats: %s, then %s. Leave one character at each seat, then press the button at " \
+                    "the first and quickly switch to the other and press the button there. Both seats " \
+                    "are first in the Puzzles list." % (self.seat_where(m.group(1)), self.seat_where(m.group(2)))
         if "/" in text:
             text = self.save_info(text)
         low = text.lower()

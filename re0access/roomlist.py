@@ -453,6 +453,10 @@ class RoomList(PushMixin, PoolMixin):
             out = [t for t in out if id(t) not in owners]
         if p:
             out.sort(key=lambda t: (abs(t.pos[1] - p[1]) > 150, math.hypot(t.pos[0] - p[0], t.pos[2] - p[2])))
+        code = getattr(self, "seat_code", "")
+        if code:
+            # (the lectern's passcode: its two seats first, in the code's order)
+            out.sort(key=lambda t: code.index(t.seat) if getattr(t, "seat", None) in code else 9)
         return out
 
     def carried_key_names(self):
@@ -827,6 +831,10 @@ class RoomList(PushMixin, PoolMixin):
             name = "%s, %s" % (name, self.pool_words(t))
         if getattr(t, "pool_next", False):
             name = "%s, push this one next" % name
+        seat = getattr(t, "seat", None)
+        code = getattr(self, "seat_code", "")
+        if seat and seat in code:
+            name = "%s, %s seat in the code" % (name, "first" if code.index(seat) == 0 else "second")
         if not p:
             return name
         if getattr(t, "away", False):
