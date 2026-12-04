@@ -456,7 +456,7 @@ class RoomList(PushMixin, PoolMixin):
         code = getattr(self, "seat_code", "")
         if code:
             # (the lectern's passcode: its two seats first, in the code's order)
-            out.sort(key=lambda t: code.index(t.seat) if getattr(t, "seat", None) in code else 9)
+            out.sort(key=lambda t: code.index(t.seat) if (getattr(t, "seat", None) or "?") in code else 9)
         return out
 
     def carried_key_names(self):
