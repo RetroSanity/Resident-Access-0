@@ -4,7 +4,7 @@ played blind with an Xbox controller. It speaks through your screen reader
 (NVDA, JAWS, ZoomText, System Access and others), or Windows' own voice if no
 screen reader is running.
 
-This is an early build (0.46). It is built from Resident Access HD
+This is an early build (0.47). It is built from Resident Access HD
 (the mod for Resident Evil HD Remaster), and more is coming.
 
 Installing

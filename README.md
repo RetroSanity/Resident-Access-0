@@ -8,7 +8,7 @@ It is built from [Resident Access HD](https://github.com/RetroSanity/Resident-Ac
 
 Get the latest version from the [Releases page](../../releases/latest). Unzip it anywhere, run **Install Resident Access 0.bat**, then start the game from Steam. The mod starts with it and says "Resident Access 0 ready". It updates itself when a new version comes out.
 
-## What it does (version 0.46)
+## What it does (version 0.47)
 
 - **Reads the game:** the title screen and menus, Load Game, every message in play (what you find, locked doors, questions with their Yes and No), the pause menu, the typewriter and every save slot as you move to it (and the overwrite question with its Yes and No), and cutscene subtitles. The Options menu (every screen: Display, Audio, Controls, Brightness, Language and Video, each row with its setting), Extras (Manual pages, Gallery, Credits, Wesker Mode) and the Leech Hunter menu with its How To Play page are read too. (In the Options screens, A keeps your changes and B goes back without them.) Mod settings are also on the title screen's main menu: down from Extras, or up from Load Game.
 - **Puzzle screens:** the train brakes' number pads (the numbers to press, first one first, and the real cursor), the clock (its time as the hands move), the combination dials on the Duralumin Case (which dial you're on and its number as you change it), the combination lock on the Machine Room door (the dial's number as you turn it), the power panel's switches, which side of an examined item faces you as you turn it, and descriptions of pictures that carry a clue (the Microfilm Image's numbered seats).
