@@ -191,13 +191,16 @@ Without the bumper, press the right stick in at any time in play to hear your
 health (both characters' when Billy is with you).
 
 Aim beep
-While you hold the aim button (right bumper) a soft bell rings when firing now
-would hit a living enemy: one lined up in front of you, in range, with no wall
-in between. Bats up in the air count when they are right above you.
+While you hold the aim button a soft bell rings when firing now would hit a
+living enemy: one lined up in front of you, in range, with no wall in between.
+Bats up in the air count when they are right above you. The aim button depends
+on the game's controller type (the right bumper or a trigger): the mod learns
+which it is from your first shot, and until then any of them counts.
 
 Auto walk
 It finds the way round walls and furniture and stops facing the thing, close
-enough to use it, and says "Here. Press A". Just press A to open the door,
+enough to use it, and says "Here. Press A". If you can't move at all (a
+message is still open), it says so and stops. Just press A to open the door,
 pick up the item or check the thing. If it could not quite get you there it
 just says "Here." A beep plays
 while it walks you, the same as in Resident Access HD. It walks; hold the run

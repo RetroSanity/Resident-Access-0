@@ -737,10 +737,55 @@ class RoomList(PushMixin, PoolMixin):
         except Exception:
             pass
 
+    # The aim button differs with the game's controller type (Options, Controls): the right bumper
+    # on one, a trigger on others - a player whose aim beep never sounded aimed with neither the
+    # bumper. Until a shot shows which it is, any of them counts; then only that one.
+    AIM_KEYS = ("rb", "rt", "lt")
+
+    def aim_held(self, real):
+        b = real.get("buttons", 0)
+        held = {"rb": bool(b & L.RB), "rt": real.get("rt", 0) > 100, "lt": real.get("lt", 0) > 100}
+        since = getattr(self, "_aim_since", {})
+        now = time.monotonic()
+        self._aim_since = {k: since.get(k, now) for k, v in held.items() if v}
+        return held
+
     def aiming(self):
-        """The weapon is up: the aim button (right bumper) held in play."""
+        """The weapon is up: the aim button held in play."""
         real = self.link.real()
-        return bool(real.get("buttons", 0) & L.RB) and not self.lb_mode
+        held = self.aim_held(real)
+        self.learn_aim_key(held)
+        key = self.settings.get("aim_key") if hasattr(self, "settings") else None
+        if key in held:
+            return held[key] and not self.lb_mode
+        return any(held.values()) and not self.lb_mode
+
+    def learn_aim_key(self, held):
+        """A shot fired (the gun in hand has a round fewer) while just one of the buttons is held:
+        that one is the aim button, kept in the settings."""
+        c = self.game.controlled()
+        eq = self.game.equipped(c[0]) if c else None
+        inv = self.game.inventory(c[0]) if c and eq is not None and eq >= 0 else []
+        now = (c[0], eq, inv[eq][0], inv[eq][1]) if inv and eq < len(inv) else None
+        was = getattr(self, "_aim_ammo", None)
+        self._aim_ammo = now
+        if not now or not was or was[:3] != now[:3] or now[3] != was[3] - 1 or now[2] not in GUN_ITEMS:
+            return
+        # (the one held longest: the fire button may be another of them, pressed after)
+        since = getattr(self, "_aim_since", {})
+        down = sorted((t, k) for k, t in since.items() if held.get(k))
+        if not down:
+            return
+        key = down[0][1]
+        if len(down) > 1 and down[1][0] - down[0][0] < 0.15:
+            return          # (both went down together: can't tell)
+        if self.settings.get("aim_key") != key:
+            self.settings["aim_key"] = key
+            logging.info("aim button: %s (held as a shot was fired)", key)
+            try:
+                self.save_settings()
+            except Exception:
+                logging.exception("aim key")
 
     FLYING = {0x35, 0x3C}       # (the bats: up in the air, shot by aiming up)
 
@@ -1822,6 +1867,15 @@ class RoomList(PushMixin, PoolMixin):
                         return g    # (not where you stand: just come through it, from its far side)
         return None
 
+    def walk_frozen(self, p):
+        """True at the second replan of a walk with the player still where it began."""
+        key = self.walker.started
+        st = getattr(self, "_walk_frozen", None)
+        if st is None or st[0] != key:
+            self._walk_frozen = (key, p)
+            return False
+        return math.hypot(p[0] - st[1][0], p[2] - st[1][2]) < 3.0
+
     def start_walk(self, guide=False, target=None):
         t0 = time.monotonic()
         try:
@@ -2806,6 +2860,13 @@ class RoomList(PushMixin, PoolMixin):
                               "release": 0.0, "from": p, "gate": g}
             logging.info("walked into %s: A to open it", g.name)
             self.say("Opening the gate.", interrupt=True)
+            return
+        elif res == "replan" and self.walk_frozen(p):
+            # (not moved a centimetre, backing off included: the game is not taking the stick -
+            # a message still open after checking something. Replanning from the same spot every
+            # 3 seconds went on till stopped by hand.)
+            logging.info("walk: can't move at %.0f,%.0f", p[0], p[2])
+            self.stop_walk("Can't move. If a message is open, press A to close it, then try again.")
             return
         elif res in ("replan", "bump"):
             if res == "bump" and not self.partner_in_way(p, h):
