@@ -1097,7 +1097,11 @@ class Game:
             return None
         if hp > 0x7FFFFFFF:
             hp = 0
-        return hp, HEALTH_FULL
+        # (full is 150 for Rebecca; Billy has been seen with more - "health 167 percent" - so full
+        # is the most each one has been seen with, 150 at least)
+        tops = self.__dict__.setdefault("_hp_top", {})
+        top = tops[obj] = max(HEALTH_FULL, hp, tops.get(obj, 0)) if hp < 2000 else tops.get(obj, HEALTH_FULL)
+        return hp, top
 
     def pos(self, obj):
         try:

@@ -399,7 +399,9 @@ class RoomData:
                         # height is the level it takes you to: fix_step_heights puts it right)
                         v = struct.unpack_from(">H", body, j + 8)[0]
                         if body[j + 1] == 0x9a:
-                            way = "up" if v == 1 else "down"
+                            # (1 up, 2 down in the sewer; 3 up, 4 down in the Large Hall's pit - the
+                            # way out of it was called "Jump down", so auto walk could not find it)
+                            way = "up" if v % 2 == 1 else "down"
                             name = "Climb up" if way == "up" else "Jump down"
                         else:
                             way = "up" if v == 2 else "down"
