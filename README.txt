@@ -4,7 +4,7 @@ played blind with an Xbox controller. It speaks through your screen reader
 (NVDA, JAWS, ZoomText, System Access and others), or Windows' own voice if no
 screen reader is running.
 
-This is an early build (0.45). It is built from Resident Access HD
+This is an early build (0.46). It is built from Resident Access HD
 (the mod for Resident Evil HD Remaster), and more is coming.
 
 Installing
@@ -44,7 +44,9 @@ What it reads by itself
   questions and their Yes and No, the pause menu, saving and loading, and
   cutscene subtitles.
 - Your item screen (X): each item as you move to it, with how many
-  ("Handgun, 15 rounds", "Handgun Ammo, 30"), "full" when a stack is at
+  ("Handgun, 15 rounds", "Handgun Ammo, 30"), numbered when you carry more
+  than one of it ("Green Herb 1", "Green Herb 2"), herb mixes with their
+  herbs ("Herbal Mix, G plus R": G green, R red, B blue), "full" when a stack is at
   255 (the most a slot holds: it won't combine), "equipped" after the weapon
   in your hand, and "Empty" on an empty slot. The game shows "Equip weapon"
   for both choices: the mod says "Un-equip weapon" when it will take the
@@ -77,8 +79,9 @@ What it reads by itself
   you as you turn it ("Front cover", "Spine", "Page edges, at an angle" for
   a book; front, back, left side, right side, top and bottom for others).
 - The clock: the time it shows when you are asked which hand to turn, and
-  the new time each time a hand moves ("8:15"). Its buttons (Left, Right,
-  Hour hand or Minute hand, OK) are said only as you move onto them.
+  the new time each time a hand moves ("8:15"). As it opens it names its
+  buttons (Left, Right, Hour hand or Minute hand, OK) and the one the cursor
+  is on, then each as you move onto it.
 - The combination dials (the Duralumin Case): when they come up, the numbers
   and which dial you are on; then the dial's name and number as you move
   (left, middle, right), and each new number as you turn it.
@@ -152,7 +155,9 @@ of the room say "upstairs" or "downstairs".
     it, as where it goes back ("Where the Battery goes").
   - The lecture room's lectern, and its sixteen seats ("Seat 2, front row,
     right of the aisle"), numbered as on the Microfilm Image: auto walk
-    takes you behind the seat's desk, facing it.
+    takes you to the strip of floor at the seat's desk where its button
+    works, facing it. When the lectern gives its passcode ("0A"), the mod
+    says which two seats those are, and puts them first in the list.
   - Places to use the Hookshot (the hole the bat makes in the Church roof,
     the hole in the Reference Room's ceiling, the corner of Machine Room
     1F): auto walk takes you right into the spot and says to use the
